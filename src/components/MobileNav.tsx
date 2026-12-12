@@ -6,11 +6,12 @@ import {
   FileText,
   Briefcase,
   Database,
+  Layers,
 } from 'lucide-react';
 
 interface MobileNavProps {
-  activeView: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice';
-  setActiveView: (view: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice') => void;
+  activeView: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual';
+  setActiveView: (view: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual') => void;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
@@ -20,6 +21,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
   const items = [
     { id: 'dashboard', label: 'Home', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'course', label: 'Learn', icon: <BookOpen className="w-5 h-5" /> },
+    { id: 'visual', label: 'Visual', icon: <Layers className="w-5 h-5" /> },
     { id: 'practice', label: 'Arena', icon: <Database className="w-5 h-5" /> },
     { id: 'roadmap', label: 'Roadmap', icon: <Route className="w-5 h-5" /> },
     { id: 'interview50', label: 'FAANG', icon: <Briefcase className="w-5 h-5" /> },

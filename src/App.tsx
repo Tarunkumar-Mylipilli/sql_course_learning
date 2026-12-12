@@ -21,6 +21,7 @@ import { LoginModal } from './components/LoginModal';
 import { getStoredUser, logoutUser, AuthUser } from './lib/auth';
 
 const PreviewApp = React.lazy(() => import('./preview/PreviewApp'));
+const VisualSqlStudio = React.lazy(() => import('./components/VisualSqlStudio'));
 
 export default function App() {
   // Preview mode detection (public demo route outside auth gate)
@@ -59,7 +60,7 @@ export default function App() {
   });
 
   const [progress, setProgress] = useState<CourseProgress>(() => loadProgress(topics));
-  const [activeView, setActiveView] = useState<'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice'>('practice');
+  const [activeView, setActiveView] = useState<'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual'>('visual');
   const [currentTopicId, setCurrentTopicId] = useState<string>(
     progress.currentTopicId || topics[0]?.id || 'topic-1-select'
   );
@@ -386,6 +387,7 @@ export default function App() {
           onOpenInterview50={() => setActiveView('interview50')}
           onOpenNotes={() => setActiveView('notes')}
           onOpenPracticeArena={() => setActiveView('practice')}
+          onOpenVisualStudio={() => setActiveView('visual')}
         />
       )}
 
@@ -436,6 +438,12 @@ export default function App() {
       )}
 
       {activeView === 'notes' && <NotesHub />}
+
+      {activeView === 'visual' && (
+        <React.Suspense fallback={<div className="p-8 text-sm text-content-muted">Loading Visual SQL Studio...</div>}>
+          <VisualSqlStudio />
+        </React.Suspense>
+      )}
 
       {/* AI Tutor Assistant Modal */}
       <AITutorModal

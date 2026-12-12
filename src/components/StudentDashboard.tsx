@@ -30,6 +30,7 @@ interface StudentDashboardProps {
   onOpenInterview50: () => void;
   onOpenNotes: () => void;
   onOpenPracticeArena?: () => void;
+  onOpenVisualStudio?: () => void;
 }
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
@@ -41,6 +42,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onOpenInterview50,
   onOpenNotes,
   onOpenPracticeArena,
+  onOpenVisualStudio,
 }) => {
   const [selectedLevelFilter, setSelectedLevelFilter] = useState<'All' | 'Beginner' | 'Intermediate' | 'Advanced'>('All');
 
@@ -119,10 +121,20 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 <span><strong className="text-white">{completedTopicsCount}/{totalTopics}</strong> Modules Completed</span>
               </div>
-              <div className="flex items-center gap-2 bg-canvas/80 px-3.5 py-2 rounded-xl border border-slate-800">
+            <div className="flex items-center gap-2 bg-canvas/80 px-3.5 py-2 rounded-xl border border-slate-800">
                 <Target className="w-4 h-4 text-cyan-400" />
                 <span><strong className="text-white">{percentComplete}%</strong> Total Progress</span>
               </div>
+              {onOpenVisualStudio && (
+                <button
+                  onClick={onOpenVisualStudio}
+                  className="inline-flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Open Visual SQL Studio (57 Lessons)</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 

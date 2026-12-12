@@ -1,0 +1,3087 @@
+import { Chapter } from '../types';
+import {
+  BASKET_COLUMNS,
+  BASKET_ROWS,
+  CUSTOMER_COLUMNS,
+  CUSTOMER_ROWS,
+  EMPLOYEE_COLUMNS,
+  EMPLOYEE_ROWS,
+  GEAR_CARDS,
+  GEAR_COLUMNS,
+  GEAR_ROWS,
+  GEAR_ROWS_UPDATED,
+  MEMBER_COLUMNS,
+  MEMBER_ROWS,
+  ORDER_COLUMNS,
+  ORDER_ROWS,
+  basketTable,
+  customersTable,
+  gearTable,
+  markRows,
+  membersTable,
+  ordersTable,
+} from './datasets';
+
+export const CHAPTERS_1_TO_3: Chapter[] = [
+  {
+    id: 'ch-01',
+    number: '01',
+    title: 'SQL Fundamentals',
+    description: 'How web apps query databases, select columns, filter rows, sort, handle NULLs, and label values.',
+    lessons: [
+      {
+        id: 'l-01-01',
+        slug: 'how-apps-query-db',
+        chapterId: 'ch-01',
+        title: 'SQL in a Web Application',
+        subtitle: 'A page with nothing to show',
+        steps: [
+          {
+            id: 's-01-01-1',
+            slug: 'a-page-with-nothing-to-show',
+            title: 'A page with nothing to show',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'When you open trail.example/products, the web page starts empty. Your browser does not store the product catalog—that lives in the database.',
+              'Until the application sends a SQL query over its database connection, the gear_catalog table sits untouched and the page has nothing to render.',
+            ],
+            sql: '-- the product page is open,\n-- but it hasn\'t asked for anything yet',
+            runsAs: [],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              queryResult: null,
+              arc: { direction: 'none' },
+              app: { url: 'trail.example/products', title: 'Products', subtitle: '0 products', mode: 'empty' },
+            },
+          },
+          {
+            id: 's-01-01-2',
+            slug: 'the-page-sends-a-query',
+            title: 'The page sends a query',
+            badge: 'QUERY',
+            paragraphs: [
+              'To get its products, the page sends a query over its connection to the database: SELECT * FROM gear_catalog. It is plain text, a request for every column of every row.',
+              'The database receives it, works out what it needs and reads the table; the rows it reads light up. The page is still waiting, because nothing has come back yet.',
+            ],
+            sql: 'SELECT * FROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 4, 5, 6]))],
+              queryResult: null,
+              arc: {
+                direction: 'app-to-db',
+                pillText: 'SELECT * FROM gear_catalog',
+                waitingText: 'waiting for rows...',
+              },
+              app: { url: 'trail.example/products', title: 'Products', subtitle: 'Loading...', mode: 'loading' },
+            },
+          },
+          {
+            id: 's-01-01-3',
+            slug: 'rows-come-back',
+            title: 'Rows come back',
+            badge: 'RESULT',
+            paragraphs: [
+              'The database answers with rows: a copy of each one it read, packed into a result. The table itself is untouched.',
+              'The page turns each row of the result into a card, in the order they arrived. That is the whole exchange: the page asks, the database answers with rows, and the page draws what it got.',
+            ],
+            sql: 'SELECT * FROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 4, 5, 6]))],
+              queryResult: { columns: GEAR_COLUMNS, rows: GEAR_ROWS },
+              arc: { direction: 'db-to-app', pillText: '6 rows returned' },
+              app: {
+                url: 'trail.example/products',
+                title: 'Products',
+                subtitle: '6 products',
+                badge: '6 rows → 6 cards',
+                mode: 'cards',
+                cards: GEAR_CARDS,
+              },
+            },
+          },
+          {
+            id: 's-01-01-4',
+            slug: 'the-data-changes-underneath',
+            title: 'The data changes underneath',
+            badge: 'DB CHANGE',
+            paragraphs: [
+              'While you are looking at the page, someone at the shop puts the lamp on sale ($35) and adds a Vacuum Flask. Both changes land in the table straight away.',
+              'Your page does not notice. It still shows the answer it got earlier: the lamp at $40, and no flask. A page only knows what its last query returned.',
+            ],
+            sql: "-- meanwhile, someone at the shop runs:\nUPDATE gear_catalog SET unit_price = 35 WHERE record_id = 1;\nINSERT INTO gear_catalog\n  VALUES (7, 'Vacuum Flask', 'Accessories', 30, 4.4, 'All year');",
+            activeSqlLines: [2, 3, 4],
+            runsAs: ['UPDATE', 'INSERT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS_UPDATED)],
+              queryResult: { columns: GEAR_COLUMNS, rows: GEAR_ROWS },
+              callouts: [
+                { text: 'still shows $40', tone: 'danger', target: 'app' },
+                { text: 'not on the page yet', tone: 'danger', target: 'db' },
+              ],
+              legend: [
+                { label: 'updated cell', color: 'amber' },
+                { label: 'inserted row', color: 'green' },
+              ],
+              app: {
+                url: 'trail.example/products',
+                title: 'Products',
+                subtitle: '6 products (stale snapshot)',
+                badge: '6 rows → 6 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Lantern', meta: 'Night Gear', price: '$40', rating: '4.6', highlight: 'stale', staleNote: 'stale' },
+                  ...GEAR_CARDS.slice(1),
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-01-5',
+            slug: 'refresh-asks-again',
+            title: 'Refresh asks again',
+            badge: 'QUERY',
+            paragraphs: [
+              'You refresh. The page sends the same query again, and this time the answer reflects the table as it is now.',
+              'The lamp card shows the sale price ($35), and a seventh card appears for the Vacuum Flask. Nobody edited the page; it asked again and drew the new answer.',
+            ],
+            sql: '-- you refresh the page:\nSELECT * FROM gear_catalog;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS_UPDATED, [1, 2, 3, 4, 5, 6, 7]))],
+              queryResult: { columns: GEAR_COLUMNS, rows: GEAR_ROWS_UPDATED },
+              arc: { direction: 'db-to-app', pillText: '7 rows returned' },
+              app: {
+                url: 'trail.example/products',
+                title: 'Products',
+                subtitle: '7 products',
+                badge: '7 rows → 7 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Lantern', meta: 'Night Gear', price: '$35', rating: '4.6' },
+                  ...GEAR_CARDS.slice(1),
+                  { title: 'Vacuum Flask', meta: 'Accessories', price: '$30', rating: '4.4', highlight: 'new' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-02',
+        slug: 'tables-rows-columns',
+        chapterId: 'ch-01',
+        title: 'Tables, rows & columns',
+        subtitle: 'A table holds one kind of thing',
+        steps: [
+          {
+            id: 's-01-02-1',
+            slug: 'one-kind-of-thing',
+            title: 'A table holds one kind of thing',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'A relational table is like a structured grid where every row represents one item (a product, an order, or a customer) and every column stores one attribute of that item.',
+              'Unlike a freeform spreadsheet, every row in gear_catalog has the exact same columns in the exact same order.',
+            ],
+            sql: '-- inspecting table structure:\nSELECT * FROM gear_catalog;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              queryResult: { columns: GEAR_COLUMNS, rows: GEAR_ROWS },
+              app: {
+                url: 'trail.example/shop',
+                title: 'Shop',
+                subtitle: '6 products',
+                badge: '6 rows → 6 tiles',
+                mode: 'cards',
+                cards: GEAR_CARDS,
+              },
+            },
+          },
+          {
+            id: 's-01-02-2',
+            slug: 'columns-have-types',
+            title: 'Columns enforce types',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Each column has a data type: unit_price holds integers, rating_score holds decimals, and display_name holds text.',
+              'Types guarantee that arithmetic like unit_price * 2 works predictably across every row without mixed text surprises.',
+            ],
+            sql: 'SELECT display_name, unit_price, rating_score\nFROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [
+                gearTable(GEAR_ROWS, {
+                  highlightedCols: ['display_name', 'unit_price', 'rating_score'],
+                  fadedCols: ['record_id', 'gear_group', 'season'],
+                }),
+              ],
+              queryResult: {
+                columns: ['display_name', 'unit_price', 'rating_score'],
+                highlightedCols: ['display_name', 'unit_price', 'rating_score'],
+                rows: GEAR_ROWS.map((r) => ({ id: r.id, cells: [r.cells[1], r.cells[3], r.cells[4]] })),
+              },
+              app: {
+                url: 'trail.example/shop',
+                title: 'Shop',
+                subtitle: '6 products',
+                badge: '6 rows → 6 tiles',
+                mode: 'cards',
+                cards: GEAR_CARDS,
+              },
+            },
+          },
+          {
+            id: 's-01-02-3',
+            slug: 'primary-key-identifies-row',
+            title: 'A key names each row',
+            badge: 'SCHEMA',
+            paragraphs: [
+              'Names can collide, and prices change, so tables use a primary key like record_id to give every row a permanent, unique identity.',
+              'No two rows in gear_catalog can share the same record_id.',
+            ],
+            sql: 'SELECT record_id, display_name\nFROM gear_catalog\nWHERE record_id = 3;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [3]), { highlightedCols: ['record_id'] })],
+              callouts: [{ text: 'one row, one stool', tone: 'ink', target: 'db' }],
+              queryResult: {
+                columns: ['record_id', 'display_name'],
+                highlightedCols: ['record_id'],
+                rows: [{ id: 3, cells: [3, 'Camp Stool'] }],
+              },
+              app: {
+                url: 'trail.example/products/3',
+                title: 'Product #3',
+                subtitle: '1 item',
+                badge: '1 row → 1 card',
+                mode: 'cards',
+                cards: [{ title: 'Camp Stool', meta: 'Camp Gear', price: '$75', rating: '4.1' }],
+              },
+            },
+          },
+          {
+            id: 's-01-02-4',
+            slug: 'rows-are-independent',
+            title: 'The table stays intact',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Querying a single column or row never modifies or deletes the rest of gear_catalog. All 6 rows are still safely stored in the table.',
+              'We also keep separate entities (like customers vs products) in their own tables and connect them later with keys.',
+            ],
+            sql: 'SELECT display_name, unit_price\nFROM gear_catalog;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 4, 5, 6]))],
+              callouts: [{ text: 'still all here', tone: 'success', target: 'db' }],
+              queryResult: {
+                columns: ['display_name', 'unit_price'],
+                rows: GEAR_ROWS.map((r) => ({ id: r.id, cells: [r.cells[1], r.cells[3]] })),
+              },
+              app: {
+                url: 'trail.example/shop',
+                title: 'Shop',
+                subtitle: '6 products',
+                badge: '6 rows → 6 tiles',
+                mode: 'cards',
+                cards: GEAR_CARDS,
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-03',
+        slug: 'select-columns',
+        chapterId: 'ch-01',
+        title: 'SELECT',
+        subtitle: 'SELECT * sends everything',
+        steps: [
+          {
+            id: 's-01-03-1',
+            slug: 'select-sends-everything',
+            title: 'SELECT * sends everything',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'The checkout page needs three things per line: the product, how many, and the price. It asks with SELECT *, which means every column, so it also gets record_id and channel, which it never shows.',
+              'With four short rows that costs nothing. On a real table with wide text columns and thousands of rows, every unused column is data read, sent and thrown away.',
+            ],
+            sql: 'SELECT *\nFROM basket_lines;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [basketTable(markRows(BASKET_ROWS, [1, 2, 3, 4]))],
+              queryResult: { columns: BASKET_COLUMNS, rows: BASKET_ROWS },
+              app: {
+                url: 'trail.example/checkout',
+                title: 'Checkout Basket',
+                subtitle: '4 items',
+                mode: 'cards',
+                cards: [
+                  { title: 'Lantern', meta: 'qty 1 × $40', price: '$40' },
+                  { title: 'Dry Bag', meta: 'qty 1 × $120', price: '$120' },
+                  { title: 'Camp Stool', meta: 'qty 2 × $75', price: '$75' },
+                  { title: 'Mixing Jug', meta: 'qty 3 × $12', price: '$12' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-03-2',
+            slug: 'name-the-columns-you-need',
+            title: 'Name the columns you need',
+            badge: 'QUERY',
+            paragraphs: [
+              'Listing the columns, SELECT gear_item, quantity, unit_price, asks for exactly those. In the table the record_id and channel lanes fade, and in the result their cells fold away.',
+              'The rows are the same four; only their shape changed. The page looks identical because it never used record_id or channel.',
+            ],
+            sql: 'SELECT gear_item, quantity, unit_price\nFROM basket_lines;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [
+                basketTable(markRows(BASKET_ROWS, [1, 2, 3, 4]), {
+                  highlightedCols: ['gear_item', 'quantity', 'unit_price'],
+                  fadedCols: ['record_id', 'channel'],
+                }),
+              ],
+              queryResult: {
+                columns: ['gear_item', 'quantity', 'unit_price'],
+                rows: BASKET_ROWS.map((r) => ({ id: r.id, cells: [r.cells[1], r.cells[2], r.cells[3]] })),
+                highlightedCols: ['gear_item', 'quantity', 'unit_price'],
+              },
+            },
+          },
+          {
+            id: 's-01-03-3',
+            slug: 'compute-a-new-column',
+            title: 'Compute a new column',
+            badge: 'QUERY',
+            paragraphs: [
+              'You can compute derived values right inside SELECT: quantity * unit_price AS line_total.',
+              'The computed column is shaded in gold in the result set—it does not modify the underlying basket_lines table.',
+            ],
+            sql: 'SELECT gear_item, quantity, unit_price,\n  quantity * unit_price AS line_total\nFROM basket_lines;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [
+                basketTable(markRows(BASKET_ROWS, [1, 2, 3, 4]), {
+                  highlightedCols: ['gear_item', 'quantity', 'unit_price'],
+                  fadedCols: ['record_id', 'channel'],
+                }),
+              ],
+              queryResult: {
+                columns: ['gear_item', 'quantity', 'unit_price', 'line_total'],
+                computedCols: ['line_total'],
+                rows: [
+                  { id: 1, cells: ['Lantern', 1, 40, 40] },
+                  { id: 2, cells: ['Dry Bag', 1, 120, 120] },
+                  { id: 3, cells: ['Camp Stool', 2, 75, 150] },
+                  { id: 4, cells: ['Mixing Jug', 3, 12, 36] },
+                ],
+              },
+              app: {
+                url: 'trail.example/checkout',
+                title: 'Checkout Basket',
+                subtitle: 'With line totals',
+                mode: 'cards',
+                cards: [
+                  { title: 'Lantern', meta: '1 × $40', price: '$40' },
+                  { title: 'Dry Bag', meta: '1 × $120', price: '$120' },
+                  { title: 'Camp Stool', meta: '2 × $75', price: '$150' },
+                  { title: 'Mixing Jug', meta: '3 × $12', price: '$36' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-03-4',
+            slug: 'integer-division-trap',
+            title: 'Integer division truncates',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'In PostgreSQL, dividing two integers drops the fractional remainder: 7 / 2 evaluates to 3, not 3.5.',
+              'Watch what happens when you calculate a discount ratio with two integer columns.',
+            ],
+            sql: 'SELECT gear_item, unit_price / 3 AS third_int\nFROM basket_lines;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [basketTable(BASKET_ROWS, { highlightedCols: ['gear_item', 'unit_price'] })],
+              queryResult: {
+                columns: ['gear_item', 'third_int'],
+                computedCols: ['third_int'],
+                rows: [
+                  { id: 1, cells: ['Lantern', 13] },
+                  { id: 2, cells: ['Dry Bag', 40] },
+                  { id: 3, cells: ['Camp Stool', 25] },
+                  { id: 4, cells: ['Mixing Jug', 4] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-03-5',
+            slug: 'cast-before-you-divide',
+            title: 'Cast before you divide',
+            badge: 'QUERY',
+            paragraphs: [
+              'Casting one operand to NUMERIC (unit_price::numeric / 3 or ROUND(..., 2)) forces PostgreSQL to keep decimal precision.',
+              'Always cast before dividing integers when computing percentages, averages, or per-unit rates.',
+            ],
+            sql: 'SELECT gear_item,\n  ROUND(unit_price::numeric / 3, 2) AS exact_third\nFROM basket_lines;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [basketTable(BASKET_ROWS, { highlightedCols: ['gear_item', 'unit_price'] })],
+              queryResult: {
+                columns: ['gear_item', 'exact_third'],
+                computedCols: ['exact_third'],
+                rows: [
+                  { id: 1, cells: ['Lantern', '13.33'] },
+                  { id: 2, cells: ['Dry Bag', '40.00'] },
+                  { id: 3, cells: ['Camp Stool', '25.00'] },
+                  { id: 4, cells: ['Mixing Jug', '4.00'] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-04',
+        slug: 'filter-where',
+        chapterId: 'ch-01',
+        title: 'Filtering with WHERE',
+        subtitle: 'Every row comes back',
+        steps: [
+          {
+            id: 's-01-04-1',
+            slug: 'every-row-comes-back',
+            title: 'Every row comes back',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Without a WHERE clause, a SELECT statement returns all 6 rows from gear_catalog.',
+              'If the user clicks a category pill on the page, we want the database—not browser JavaScript—to filter out rows that do not match.',
+            ],
+            sql: 'SELECT *\nFROM gear_catalog;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 4, 5, 6]))],
+              queryResult: { columns: GEAR_COLUMNS, rows: GEAR_ROWS },
+            },
+          },
+          {
+            id: 's-01-04-2',
+            slug: 'single-condition',
+            title: 'Keep only Camp Gear',
+            badge: 'QUERY',
+            paragraphs: [
+              'WHERE gear_group = \'Camp Gear\' tests each row one by one. Matching rows stay bright; non-matching rows dim and drop out.',
+              'Notice the logical execution order: FROM reads the table, WHERE filters rows, and SELECT shapes the remaining rows.',
+            ],
+            sql: "SELECT *\nFROM gear_catalog\nWHERE gear_group = 'Camp Gear';",
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [2, 3, 6]), { highlightedCols: ['gear_group'] })],
+              queryResult: {
+                columns: GEAR_COLUMNS,
+                highlightedCols: ['gear_group'],
+                rows: GEAR_ROWS.filter((r) => [2, 3, 6].includes(Number(r.id))),
+              },
+              filterDiagram: {
+                title: "gear_group = 'Camp Gear'",
+                buckets: [
+                  { label: "Matches 'Camp Gear'", items: ['Dry Bag', 'Camp Stool', 'Sleeping Mat'], passed: true },
+                  { label: 'Dropped', items: ['Lantern', 'Mixing Jug', 'Recharge Plug'], passed: false },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-04-3',
+            slug: 'and-both-must-pass',
+            title: 'AND: both must pass',
+            badge: 'QUERY',
+            paragraphs: [
+              'AND requires both conditions to be true for a row to survive. Dry Bag is Camp Gear, but its price is $120, so unit_price < 100 eliminates it.',
+              'Only Camp Stool ($75) and Sleeping Mat ($90) pass both checks.',
+            ],
+            sql: "SELECT *\nFROM gear_catalog\nWHERE gear_group = 'Camp Gear'\n  AND unit_price < 100;",
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [3, 6]), { highlightedCols: ['gear_group', 'unit_price'] })],
+              queryResult: {
+                columns: GEAR_COLUMNS,
+                rows: GEAR_ROWS.filter((r) => [3, 6].includes(Number(r.id))),
+              },
+            },
+          },
+          {
+            id: 's-01-04-4',
+            slug: 'or-either-may-pass',
+            title: 'OR: either may pass',
+            badge: 'QUERY',
+            paragraphs: [
+              'OR keeps a row when at least one condition is true. Mixing Jug passes because unit_price < 45, and Dry Bag passes because rating_score >= 4.8.',
+              'When mixing AND and OR in the same WHERE clause, always wrap OR conditions in parentheses.',
+            ],
+            sql: 'SELECT *\nFROM gear_catalog\nWHERE unit_price < 45\n   OR rating_score >= 4.8;',
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 4]), { highlightedCols: ['unit_price', 'rating_score'] })],
+              queryResult: {
+                columns: GEAR_COLUMNS,
+                rows: GEAR_ROWS.filter((r) => [1, 2, 4].includes(Number(r.id))),
+              },
+            },
+          },
+          {
+            id: 's-01-04-5',
+            slug: 'in-one-of-a-list',
+            title: 'IN: one of a list',
+            badge: 'QUERY',
+            paragraphs: [
+              'The shopper ticks two categories, Night Gear and Accessories. IN tests whether a value matches any item in a list.',
+              'The lamp and plug land in the passing slots; everything else falls into "anything else" and drops out. It is cleaner than writing chained OR conditions.',
+            ],
+            sql: "SELECT *\nFROM gear_catalog\nWHERE gear_group IN ('Night Gear', 'Accessories');",
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 5]), { highlightedCols: ['gear_group'] })],
+              queryResult: {
+                columns: GEAR_COLUMNS,
+                highlightedCols: ['gear_group'],
+                rows: GEAR_ROWS.filter((r) => [1, 5].includes(Number(r.id))),
+              },
+              filterDiagram: {
+                title: "gear_group IN ('Night Gear', 'Accessories')",
+                buckets: [
+                  { label: "'Night Gear'", items: ['Lantern'], passed: true },
+                  { label: "'Accessories'", items: ['Recharge Plug'], passed: true },
+                  { label: 'anything else', items: ['Camp Gear', 'Camp Gear', 'Cookware', 'Camp Gear'], passed: false },
+                ],
+              },
+              app: {
+                url: 'trail.example/products',
+                title: 'Products',
+                subtitle: '2 of 6 products',
+                activeFilterPill: ['Night Gear', 'Accessories'],
+                badge: '2 rows → 2 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Lantern', meta: 'Night Gear', price: '$40', rating: '4.6' },
+                  { title: 'Recharge Plug', meta: 'Accessories', price: '$60', rating: '3.9' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-04-6',
+            slug: 'between-a-range',
+            title: 'BETWEEN: an inclusive range',
+            badge: 'QUERY',
+            paragraphs: [
+              'BETWEEN low AND high checks low <= value <= high, including both endpoints.',
+              'Items priced from $40 through $75 (Lantern, Camp Stool, Recharge Plug) pass.',
+            ],
+            sql: 'SELECT *\nFROM gear_catalog\nWHERE unit_price BETWEEN 40 AND 75;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 3, 5]), { highlightedCols: ['unit_price'] })],
+              queryResult: {
+                columns: GEAR_COLUMNS,
+                rows: GEAR_ROWS.filter((r) => [1, 3, 5].includes(Number(r.id))),
+              },
+            },
+          },
+          {
+            id: 's-01-04-7',
+            slug: 'like-pattern-matching',
+            title: 'LIKE & ILIKE: pattern matching',
+            badge: 'QUERY',
+            paragraphs: [
+              'LIKE matches text patterns using % (any sequence of characters) and _ (one character). In PostgreSQL, ILIKE does the same case-insensitively.',
+              "gear_group LIKE '%Gear' matches both 'Night Gear' and 'Camp Gear'.",
+            ],
+            sql: "SELECT display_name, gear_group\nFROM gear_catalog\nWHERE gear_group ILIKE '%gear';",
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 6]), { highlightedCols: ['gear_group'] })],
+              queryResult: {
+                columns: ['display_name', 'gear_group'],
+                rows: GEAR_ROWS.filter((r) => [1, 2, 3, 6].includes(Number(r.id))).map((r) => ({
+                  id: r.id,
+                  cells: [r.cells[1], r.cells[2]],
+                })),
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-05',
+        slug: 'sort-and-limit',
+        chapterId: 'ch-01',
+        title: 'ORDER BY & LIMIT',
+        subtitle: 'Rows have no promised order',
+        steps: [
+          {
+            id: 's-01-05-1',
+            slug: 'rows-have-no-promised-order',
+            title: 'Rows have no promised order',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'A SQL table is an unordered set of rows. Even if rows often come back in insertion order today, an UPDATE or vacuum can shuffle physical order tomorrow.',
+              'If your UI cares which item appears first, always specify ORDER BY.',
+            ],
+            sql: 'SELECT display_name, unit_price\nFROM gear_catalog;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              callouts: [{ text: 'order not guaranteed', tone: 'ink', target: 'db' }],
+              queryResult: {
+                columns: ['display_name', 'unit_price'],
+                rows: GEAR_ROWS.map((r) => ({ id: r.id, cells: [r.cells[1], r.cells[3]] })),
+              },
+              app: {
+                url: 'trail.example/products',
+                title: 'Products',
+                subtitle: 'Showing 6 of 6 (unsorted)',
+                badge: '6 rows → 6 cards',
+                mode: 'cards',
+                cards: GEAR_CARDS,
+              },
+            },
+          },
+          {
+            id: 's-01-05-2',
+            slug: 'sort-ascending',
+            title: 'ORDER BY sorts the result',
+            badge: 'QUERY',
+            paragraphs: [
+              'ORDER BY unit_price ASC (ASC is the default) sorts the returned rows from cheapest ($12) to priciest ($120). The underlying table itself never moves.',
+            ],
+            sql: 'SELECT display_name, unit_price\nFROM gear_catalog\nORDER BY unit_price ASC;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['unit_price'] })],
+              callouts: [{ text: 'the table never moves', tone: 'ink', target: 'db' }],
+              queryResult: {
+                columns: ['display_name', 'unit_price'],
+                highlightedCols: ['unit_price'],
+                rows: [
+                  { id: 4, cells: ['Mixing Jug', 12] },
+                  { id: 1, cells: ['Lantern', 40] },
+                  { id: 5, cells: ['Recharge Plug', 60] },
+                  { id: 3, cells: ['Camp Stool', 75] },
+                  { id: 6, cells: ['Sleeping Mat', 90] },
+                  { id: 2, cells: ['Dry Bag', 120] },
+                ],
+              },
+              app: {
+                url: 'trail.example/products?sort=price',
+                title: 'Products',
+                subtitle: 'Showing 6 of 6',
+                activeFilterPill: ['Price: low -> high'],
+                badge: '6 rows → 6 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Mixing Jug', meta: 'Cookware', price: '$12', rating: '4.9' },
+                  { title: 'Lantern', meta: 'Night Gear', price: '$40', rating: '4.6' },
+                  { title: 'Recharge Plug', meta: 'Accessories', price: '$60', rating: '3.9' },
+                  { title: 'Camp Stool', meta: 'Camp Gear', price: '$75', rating: '4.1' },
+                  { title: 'Sleeping Mat', meta: 'Camp Gear', price: '$90', rating: '4.3' },
+                  { title: 'Dry Bag', meta: 'Camp Gear', price: '$120', rating: '4.8' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-05-3',
+            slug: 'sort-descending',
+            title: 'Sort highest rated first (DESC)',
+            badge: 'QUERY',
+            paragraphs: [
+              'Add DESC to put the highest values at the top. Here, Mixing Jug (4.9) and Dry Bag (4.8) rise to the top of the list.',
+            ],
+            sql: 'SELECT display_name, rating_score\nFROM gear_catalog\nORDER BY rating_score DESC;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['rating_score'] })],
+              queryResult: {
+                columns: ['display_name', 'rating_score'],
+                rows: [
+                  { id: 4, cells: ['Mixing Jug', 4.9] },
+                  { id: 2, cells: ['Dry Bag', 4.8] },
+                  { id: 1, cells: ['Lantern', 4.6] },
+                  { id: 6, cells: ['Sleeping Mat', 4.3] },
+                  { id: 3, cells: ['Camp Stool', 4.1] },
+                  { id: 5, cells: ['Recharge Plug', 3.9] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-05-4',
+            slug: 'tie-breaker-columns',
+            title: 'Break ties with a second column',
+            badge: 'QUERY',
+            paragraphs: [
+              'When multiple rows share the same gear_group, a second sort key (unit_price DESC) breaks the tie deterministically.',
+            ],
+            sql: 'SELECT gear_group, display_name, unit_price\nFROM gear_catalog\nORDER BY gear_group ASC, unit_price DESC;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['gear_group', 'unit_price'] })],
+              queryResult: {
+                columns: ['gear_group', 'display_name', 'unit_price'],
+                rows: [
+                  { id: 5, cells: ['Accessories', 'Recharge Plug', 60] },
+                  { id: 2, cells: ['Camp Gear', 'Dry Bag', 120] },
+                  { id: 6, cells: ['Camp Gear', 'Sleeping Mat', 90] },
+                  { id: 3, cells: ['Camp Gear', 'Camp Stool', 75] },
+                  { id: 4, cells: ['Cookware', 'Mixing Jug', 12] },
+                  { id: 1, cells: ['Night Gear', 'Lantern', 40] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-05-5',
+            slug: 'limit-top-n',
+            title: 'Keep only the top N with LIMIT',
+            badge: 'QUERY',
+            paragraphs: [
+              'LIMIT runs after ORDER BY, slicing off the top 3 rows to show a "Top Rated" widget on the homepage.',
+            ],
+            sql: 'SELECT display_name, rating_score\nFROM gear_catalog\nORDER BY rating_score DESC\nLIMIT 3;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY', 'LIMIT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [4, 2, 1]))],
+              queryResult: {
+                columns: ['display_name', 'rating_score'],
+                rows: [
+                  { id: 4, cells: ['Mixing Jug', 4.9] },
+                  { id: 2, cells: ['Dry Bag', 4.8] },
+                  { id: 1, cells: ['Lantern', 4.6] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-05-6',
+            slug: 'offset-skips-rows',
+            title: 'Skip rows with OFFSET',
+            badge: 'QUERY',
+            paragraphs: [
+              'OFFSET 3 skips the first 3 sorted rows and returns the next 3—useful for small page-2 lists, though keyset pagination is faster for large tables.',
+            ],
+            sql: 'SELECT display_name, rating_score\nFROM gear_catalog\nORDER BY rating_score DESC\nLIMIT 3 OFFSET 3;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY', 'LIMIT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [6, 3, 5]))],
+              queryResult: {
+                columns: ['display_name', 'rating_score'],
+                rows: [
+                  { id: 6, cells: ['Sleeping Mat', 4.3] },
+                  { id: 3, cells: ['Camp Stool', 4.1] },
+                  { id: 5, cells: ['Recharge Plug', 3.9] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-05-7',
+            slug: 'nulls-first-or-last',
+            title: 'Controlling where NULLs sort',
+            badge: 'QUERY',
+            paragraphs: [
+              'In PostgreSQL, ORDER BY col DESC puts NULLs first by default. Add NULLS LAST so missing scores stay at the bottom.',
+            ],
+            sql: 'SELECT display_name, rating_score\nFROM gear_catalog\nORDER BY rating_score DESC NULLS LAST;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              queryResult: {
+                columns: ['display_name', 'rating_score'],
+                rows: [
+                  { id: 4, cells: ['Mixing Jug', 4.9] },
+                  { id: 2, cells: ['Dry Bag', 4.8] },
+                  { id: 1, cells: ['Lantern', 4.6] },
+                  { id: 6, cells: ['Sleeping Mat', 4.3] },
+                  { id: 3, cells: ['Camp Stool', 4.1] },
+                  { id: 5, cells: ['Recharge Plug', 3.9] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-06',
+        slug: 'distinct',
+        chapterId: 'ch-01',
+        title: 'DISTINCT',
+        subtitle: 'Duplicates on the page',
+        steps: [
+          {
+            id: 's-01-06-1',
+            slug: 'duplicates-on-the-page',
+            title: 'Duplicates on the page',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'To populate the category filter bar, the page queries SELECT gear_group FROM gear_catalog.',
+              'Camp Gear shows up three times because three products belong to that group.',
+            ],
+            sql: 'SELECT gear_group\nFROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['gear_group'] })],
+              callouts: [{ text: 'Camp Gear, three times', tone: 'warn', target: 'result' }],
+              queryResult: {
+                columns: ['gear_group'],
+                highlightedCols: ['gear_group'],
+                rows: GEAR_ROWS.map((r) => ({ id: r.id, cells: [r.cells[2]] })),
+              },
+              app: {
+                url: 'trail.example/categories',
+                title: 'Shop by category',
+                subtitle: '6 chips (with duplicates)',
+                badge: '6 rows → 6 chips',
+                mode: 'cards',
+                cards: GEAR_ROWS.map((r) => ({ title: String(r.cells[2]), meta: 'category pill' })),
+              },
+            },
+          },
+          {
+            id: 's-01-06-2',
+            slug: 'select-distinct',
+            title: 'DISTINCT merges duplicates',
+            badge: 'QUERY',
+            paragraphs: [
+              'Adding DISTINCT collapses identical output rows down to one copy each—merging the 3 Camp Gear rows into 1 chip.',
+              'The 6 product rows collapse into 4 unique category pills.',
+            ],
+            sql: 'SELECT DISTINCT gear_group\nFROM gear_catalog\nORDER BY gear_group;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT', 'DISTINCT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [5, 2, 4, 1]), { highlightedCols: ['gear_group'] })],
+              queryResult: {
+                columns: ['gear_group'],
+                highlightedCols: ['gear_group'],
+                rows: [
+                  { id: 1, cells: ['Accessories'] },
+                  { id: 2, cells: ['Camp Gear'], countBadge: '+3' },
+                  { id: 3, cells: ['Cookware'] },
+                  { id: 4, cells: ['Night Gear'] },
+                ],
+              },
+              app: {
+                url: 'trail.example/categories',
+                title: 'Shop by category',
+                subtitle: '4 unique chips',
+                badge: '4 rows → 4 chips',
+                mode: 'cards',
+                cards: [
+                  { title: 'Accessories', meta: '1 item' },
+                  { title: 'Camp Gear', meta: '3 items', badge: '+3' },
+                  { title: 'Cookware', meta: '1 item' },
+                  { title: 'Night Gear', meta: '1 item' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-06-3',
+            slug: 'distinct-applies-to-whole-row',
+            title: 'DISTINCT checks the whole row',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'DISTINCT applies to the combination of every column in SELECT—not just the first column.',
+              'Selecting (gear_group, season) keeps every unique pair.',
+            ],
+            sql: 'SELECT DISTINCT gear_group, season\nFROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT', 'DISTINCT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['gear_group', 'season'] })],
+              queryResult: {
+                columns: ['gear_group', 'season'],
+                rows: [
+                  { id: 1, cells: ['Night Gear', 'All year'] },
+                  { id: 2, cells: ['Camp Gear', 'All year'] },
+                  { id: 3, cells: ['Cookware', 'All year'] },
+                  { id: 4, cells: ['Accessories', 'All year'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-06-4',
+            slug: 'distinct-on-postgres',
+            title: 'PostgreSQL DISTINCT ON (group)',
+            badge: 'QUERY',
+            paragraphs: [
+              'PostgreSQL offers DISTINCT ON (gear_group) to keep the first row per group according to ORDER BY—great for picking the top-priced item in each category.',
+            ],
+            sql: 'SELECT DISTINCT ON (gear_group)\n  gear_group, display_name, unit_price\nFROM gear_catalog\nORDER BY gear_group, unit_price DESC;',
+            activeSqlLines: [1, 4],
+            runsAs: ['FROM', 'SELECT', 'DISTINCT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [5, 2, 4, 1]))],
+              queryResult: {
+                columns: ['gear_group', 'display_name', 'unit_price'],
+                rows: [
+                  { id: 5, cells: ['Accessories', 'Recharge Plug', 60] },
+                  { id: 2, cells: ['Camp Gear', 'Dry Bag', 120] },
+                  { id: 4, cells: ['Cookware', 'Mixing Jug', 12] },
+                  { id: 1, cells: ['Night Gear', 'Lantern', 40] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-07',
+        slug: 'working-with-null',
+        chapterId: 'ch-01',
+        title: 'NULL',
+        subtitle: 'NULL means no value',
+        steps: [
+          {
+            id: 's-01-07-1',
+            slug: 'null-means-no-value',
+            title: 'NULL means no value',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'In members, Cora has 0 reward points—she joined the rewards program and spent all her points. Bryn and Drew have NULL—they never signed up, so their points are missing/unknown.',
+              'NULL is not 0 and not an empty string; it is a hatched placeholder for "no value".',
+            ],
+            sql: 'SELECT display_name, home_city, reward_points\nFROM members;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            activeClause: 'SELECT',
+            visual: {
+              tables: [membersTable(markRows(MEMBER_ROWS, [1, 2, 3, 4, 5]))],
+              queryResult: {
+                columns: ['display_name', 'home_city', 'reward_points'],
+                rows: MEMBER_ROWS.map((r) => ({ id: r.id, cells: [r.cells[1], r.cells[2], r.cells[3]] })),
+              },
+              app: {
+                url: 'trail.example/rewards',
+                title: 'Rewards',
+                subtitle: '5 customers',
+                activeFilterPill: ['Everyone'],
+                badge: '5 rows → 5 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Ada', meta: 'Seattle', price: '120 pts' },
+                  { title: 'Bryn', meta: 'Denver', price: '—' },
+                  { title: 'Cora', meta: 'Portland', price: '0 pts' },
+                  { title: 'Drew', meta: 'Austin', price: '—' },
+                  { title: 'Eden', meta: 'Boulder', price: '45 pts' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-07-2',
+            slug: 'equal-to-0-leaves-them-out',
+            title: '= 0 leaves them out',
+            badge: 'QUERY',
+            paragraphs: [
+              'To send a "+10 starter bonus" to members at zero, the query filters WHERE reward_points = 0.',
+              'Cora matches. For Bryn and Drew, NULL = 0 evaluates to UNKNOWN (marked ?), so both drop out—NULL is never equal to 0.',
+            ],
+            sql: 'SELECT display_name, home_city, reward_points\nFROM members\nWHERE reward_points = 0;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            activeClause: 'WHERE',
+            visual: {
+              tables: [
+                membersTable(
+                  MEMBER_ROWS.map((r) => ({
+                    ...r,
+                    state: r.id === 3 ? 'picked' : 'dimmed',
+                    unknownMark: r.id === 2 || r.id === 4,
+                  })),
+                  { highlightedCols: ['reward_points'] }
+                ),
+              ],
+              queryResult: {
+                columns: ['display_name', 'home_city', 'reward_points'],
+                highlightedCols: ['reward_points'],
+                rows: [{ id: 3, cells: ['Cora', 'Portland', 0] }],
+              },
+              app: {
+                url: 'trail.example/rewards?points=0',
+                title: 'Starter bonus',
+                subtitle: '1 customer',
+                activeFilterPill: ['points = 0'],
+                badge: '1 row → 1 card',
+                mode: 'cards',
+                cards: [{ title: 'Cora', meta: 'Portland · 0 pts', badge: '+10 pts' }],
+              },
+            },
+          },
+          {
+            id: 's-01-07-3',
+            slug: 'not-equal-0-leaves-them-out-too',
+            title: '<> 0 leaves them out too',
+            badge: 'DB CHANGE',
+            paragraphs: [
+              'What about WHERE reward_points <> 0 (or != 0)? Surely everyone who is NOT at zero matches? No!',
+              'NULL <> 0 ALSO evaluates to UNKNOWN (marked ?)! Between = 0 (1 customer) and <> 0 (2 customers), 1 + 2 = 3 of 5 customers—Bryn and Drew disappear from BOTH queries.',
+            ],
+            sql: 'SELECT display_name, home_city, reward_points\nFROM members\nWHERE reward_points <> 0;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            activeClause: 'WHERE',
+            visual: {
+              tables: [
+                membersTable(
+                  MEMBER_ROWS.map((r) => ({
+                    ...r,
+                    state: r.id === 1 || r.id === 5 ? 'picked' : 'dimmed',
+                    unknownMark: r.id === 2 || r.id === 4,
+                  })),
+                  { highlightedCols: ['reward_points'] }
+                ),
+              ],
+              callouts: [{ text: '1 + 2 = 3 of 5 customers', tone: 'warn', target: 'db' }],
+              queryResult: {
+                columns: ['display_name', 'home_city', 'reward_points'],
+                highlightedCols: ['reward_points'],
+                rows: [
+                  { id: 1, cells: ['Ada', 'Seattle', 120] },
+                  { id: 5, cells: ['Eden', 'Boulder', 45] },
+                ],
+              },
+              app: {
+                url: 'trail.example/rewards?points=any',
+                title: 'Points holders',
+                subtitle: '2 customers',
+                activeFilterPill: ['points <> 0'],
+                badge: '2 rows → 2 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Ada', meta: 'Seattle', price: '120 pts' },
+                  { title: 'Eden', meta: 'Boulder', price: '45 pts' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-07-4',
+            slug: 'is-null-catches-them',
+            title: 'IS NULL catches them',
+            badge: 'QUERY',
+            paragraphs: [
+              'Because = NULL and <> NULL both return UNKNOWN, SQL provides a dedicated test: IS NULL (and its opposite, IS NOT NULL).',
+              'Now Bryn and Drew match cleanly so the app can show an "Invite" button for members without a rewards account.',
+            ],
+            sql: 'SELECT display_name, home_city, reward_points\nFROM members\nWHERE reward_points IS NULL;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            activeClause: 'WHERE',
+            visual: {
+              tables: [membersTable(markRows(MEMBER_ROWS, [2, 4]), { highlightedCols: ['reward_points'] })],
+              queryResult: {
+                columns: ['display_name', 'home_city', 'reward_points'],
+                highlightedCols: ['reward_points'],
+                rows: [
+                  { id: 2, cells: ['Bryn', 'Denver', null] },
+                  { id: 4, cells: ['Drew', 'Austin', null] },
+                ],
+              },
+              app: {
+                url: 'trail.example/rewards?points=none',
+                title: 'Invite to rewards',
+                subtitle: '2 customers',
+                activeFilterPill: ['points IS NULL'],
+                badge: '2 rows → 2 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Bryn', meta: 'Denver · —', badge: 'Invite' },
+                  { title: 'Drew', meta: 'Austin · —', badge: 'Invite' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-07-5',
+            slug: 'coalesce-fills-the-gaps',
+            title: 'COALESCE fills the gaps',
+            badge: 'QUERY',
+            paragraphs: [
+              'When displaying all 5 customers, COALESCE(reward_points, 0) replaces NULL with 0 in the output without editing the members table.',
+              'Bryn and Drew show 0 pts on the page while their stored NULLs remain untouched in the database.',
+            ],
+            sql: 'SELECT display_name, home_city,\n  COALESCE(reward_points, 0) AS reward_points\nFROM members;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'SELECT'],
+            activeClause: 'SELECT',
+            visual: {
+              tables: [membersTable(markRows(MEMBER_ROWS, [1, 2, 3, 4, 5]), { highlightedCols: ['reward_points'] })],
+              queryResult: {
+                columns: ['display_name', 'home_city', 'reward_points'],
+                highlightedCols: ['reward_points'],
+                rows: [
+                  { id: 1, cells: ['Ada', 'Seattle', 120] },
+                  { id: 2, cells: ['Bryn', 'Denver', 0], highlightCols: [2] },
+                  { id: 3, cells: ['Cora', 'Portland', 0] },
+                  { id: 4, cells: ['Drew', 'Austin', 0], highlightCols: [2] },
+                  { id: 5, cells: ['Eden', 'Boulder', 45] },
+                ],
+              },
+              app: {
+                url: 'trail.example/rewards',
+                title: 'Rewards',
+                subtitle: '5 customers',
+                activeFilterPill: ['COALESCE(points, 0)'],
+                badge: '5 rows → 5 cards',
+                mode: 'cards',
+                cards: [
+                  { title: 'Ada', meta: 'Seattle', price: '120 pts' },
+                  { title: 'Bryn', meta: 'Denver', price: '0 pts', highlight: 'new' },
+                  { title: 'Cora', meta: 'Portland', price: '0 pts' },
+                  { title: 'Drew', meta: 'Austin', price: '0 pts', highlight: 'new' },
+                  { title: 'Eden', meta: 'Boulder', price: '45 pts' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-01-08',
+        slug: 'case-expressions',
+        chapterId: 'ch-01',
+        title: 'CASE',
+        subtitle: 'A label the table doesn’t have',
+        steps: [
+          {
+            id: 's-01-08-1',
+            slug: 'a-label-the-table-doesnt-have',
+            title: 'A label the table doesn’t have',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Suppose the storefront wants a "Budget", "Mid", or "Premium" badge on every product card, even though gear_catalog only stores raw unit_price.',
+            ],
+            sql: 'SELECT display_name, unit_price\nFROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              queryResult: {
+                columns: ['display_name', 'unit_price'],
+                rows: GEAR_ROWS.map((r) => ({ id: r.id, cells: [r.cells[1], r.cells[3]] })),
+              },
+            },
+          },
+          {
+            id: 's-01-08-2',
+            slug: 'case-when-then',
+            title: 'Branch per row with CASE',
+            badge: 'QUERY',
+            paragraphs: [
+              'CASE evaluates WHEN clauses top to bottom and stops at the first match. Always finish with ELSE (otherwise unmatched rows become NULL) and END.',
+            ],
+            sql: "SELECT display_name, unit_price,\n  CASE\n    WHEN unit_price < 50 THEN 'Budget'\n    WHEN unit_price < 90 THEN 'Mid'\n    ELSE 'Premium'\n  END AS price_tier\nFROM gear_catalog;",
+            activeSqlLines: [2, 3, 4, 5, 6],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['unit_price'] })],
+              filterDiagram: {
+                title: 'CASE ... END AS price_tier',
+                buckets: [
+                  { label: "price < 50 → 'Budget'", items: ['$40', '$12'], passed: true },
+                  { label: "price < 90 → 'Mid'", items: ['$75', '$60'], passed: true },
+                  { label: "ELSE → 'Premium'", items: ['$120', '$90'], passed: true },
+                ],
+              },
+              queryResult: {
+                columns: ['display_name', 'unit_price', 'price_tier'],
+                computedCols: ['price_tier'],
+                rows: [
+                  { id: 1, cells: ['Lantern', 40, 'Budget'] },
+                  { id: 2, cells: ['Dry Bag', 120, 'Premium'] },
+                  { id: 3, cells: ['Camp Stool', 75, 'Mid'] },
+                  { id: 4, cells: ['Mixing Jug', 12, 'Budget'] },
+                  { id: 5, cells: ['Recharge Plug', 60, 'Mid'] },
+                  { id: 6, cells: ['Sleeping Mat', 90, 'Premium'] },
+                ],
+              },
+              app: {
+                url: 'trail.example/products',
+                title: 'Products',
+                subtitle: '6 labeled tiles',
+                badge: '6 rows → 6 tiles',
+                mode: 'cards',
+                cards: [
+                  { title: 'Lantern', meta: '$40', badge: 'Budget' },
+                  { title: 'Dry Bag', meta: '$120', badge: 'Premium' },
+                  { title: 'Camp Stool', meta: '$75', badge: 'Mid' },
+                  { title: 'Mixing Jug', meta: '$12', badge: 'Budget' },
+                  { title: 'Recharge Plug', meta: '$60', badge: 'Mid' },
+                  { title: 'Sleeping Mat', meta: '$90', badge: 'Premium' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-08-3',
+            slug: 'case-order-matters',
+            title: 'First matching WHEN wins',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Because SQL stops at the first true WHEN branch, put the narrowest or lowest threshold first when writing ordered ranges.',
+            ],
+            sql: "SELECT display_name, rating_score,\n  CASE\n    WHEN rating_score >= 4.7 THEN 'Top Pick'\n    WHEN rating_score >= 4.2 THEN 'Recommended'\n    ELSE 'Standard'\n  END AS badge\nFROM gear_catalog;",
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['rating_score'] })],
+              queryResult: {
+                columns: ['display_name', 'rating_score', 'badge'],
+                computedCols: ['badge'],
+                rows: [
+                  { id: 1, cells: ['Lantern', 4.6, 'Recommended'] },
+                  { id: 2, cells: ['Dry Bag', 4.8, 'Top Pick'] },
+                  { id: 3, cells: ['Camp Stool', 4.1, 'Standard'] },
+                  { id: 4, cells: ['Mixing Jug', 4.9, 'Top Pick'] },
+                  { id: 5, cells: ['Recharge Plug', 3.9, 'Standard'] },
+                  { id: 6, cells: ['Sleeping Mat', 4.3, 'Recommended'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-01-08-4',
+            slug: 'case-in-order-by',
+            title: 'Custom sort order with CASE',
+            badge: 'QUERY',
+            paragraphs: [
+              'You can also put CASE inside ORDER BY—for instance, pinning "Night Gear" to the top before sorting alphabetically.',
+            ],
+            sql: "SELECT display_name, gear_group\nFROM gear_catalog\nORDER BY\n  CASE WHEN gear_group = 'Night Gear' THEN 0 ELSE 1 END,\n  display_name;",
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1], false))],
+              queryResult: {
+                columns: ['display_name', 'gear_group'],
+                rows: [
+                  { id: 1, cells: ['Lantern', 'Night Gear'], state: 'picked' },
+                  { id: 3, cells: ['Camp Stool', 'Camp Gear'] },
+                  { id: 2, cells: ['Dry Bag', 'Camp Gear'] },
+                  { id: 4, cells: ['Mixing Jug', 'Cookware'] },
+                  { id: 5, cells: ['Recharge Plug', 'Accessories'] },
+                  { id: 6, cells: ['Sleeping Mat', 'Camp Gear'] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'ch-02',
+    number: '02',
+    title: 'Joins & Relationships',
+    description: 'Connect separate tables with foreign keys using INNER, LEFT, RIGHT, FULL, CROSS, Self joins, and EXISTS.',
+    lessons: [
+      {
+        id: 'l-02-01',
+        slug: 'keys-and-relationships',
+        chapterId: 'ch-02',
+        title: 'Keys & relationships',
+        subtitle: '“Customer #3” isn’t a name',
+        steps: [
+          {
+            id: 's-02-01-1',
+            slug: 'customer-3-isnt-a-name',
+            title: '“Customer #3” isn’t a name',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'The orders table stores customer_id (1, 2, 3), not customer names or emails. If Maya changes her city, we only update one row in customers.',
+              'But an order dashboard showing "Customer #1" is unhelpful—we need to bring both tables together.',
+            ],
+            sql: 'SELECT order_id, customer_id, total_amount\nFROM orders;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS), customersTable(CUSTOMER_ROWS)],
+              queryResult: {
+                columns: ['order_id', 'customer_id', 'total_amount'],
+                rows: ORDER_ROWS.map((r) => ({ id: r.id, cells: [r.cells[0], r.cells[1], r.cells[4]] })),
+              },
+            },
+          },
+          {
+            id: 's-02-01-2',
+            slug: 'primary-vs-foreign-key',
+            title: 'Primary key meets foreign key',
+            badge: 'SCHEMA',
+            paragraphs: [
+              'customers.customer_id is the primary key (one row per person). orders.customer_id is a foreign key pointing back to that customer.',
+              'One customer can have zero, one, or many orders—a classic one-to-many relationship.',
+            ],
+            sql: '-- orders.customer_id references customers.customer_id',
+            runsAs: ['JOIN'],
+            visual: {
+              tables: [
+                customersTable(markRows(CUSTOMER_ROWS, [1], false), { highlightedCols: ['customer_id'] }),
+                ordersTable(markRows(ORDER_ROWS, [101, 102], false), { highlightedCols: ['customer_id'] }),
+              ],
+              joinLinks: [
+                { leftRowId: 1, rightRowId: 101, label: 'Maya Lin', matched: true },
+                { leftRowId: 1, rightRowId: 102, label: 'Maya Lin', matched: true },
+              ],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-02-01-3',
+            slug: 'table-aliases',
+            title: 'Short table aliases (c and o)',
+            badge: 'QUERY',
+            paragraphs: [
+              'Both tables have a column named customer_id. Qualifying them as c.customer_id and o.customer_id tells PostgreSQL exactly which table each column comes from.',
+            ],
+            sql: 'SELECT o.order_id, c.full_name, o.total_amount\nFROM orders o\nJOIN customers c ON o.customer_id = c.customer_id;',
+            activeSqlLines: [2, 3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104])), customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3]))],
+              queryResult: {
+                columns: ['order_id', 'full_name', 'total_amount'],
+                rows: [
+                  { id: 101, cells: [101, 'Maya Lin', 160] },
+                  { id: 102, cells: [102, 'Maya Lin', 75] },
+                  { id: 103, cells: [103, 'Liam Patel', 120] },
+                  { id: 104, cells: [104, 'Sofia Gomez', 90] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-01-4',
+            slug: 'unmatched-keys',
+            title: 'What happens to unmatched rows?',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Noah Kim (customer #4) has no orders yet, and order #106 has customer_id = NULL. Which join type you pick decides whether those unmatched rows stay or vanish.',
+            ],
+            sql: '-- customer #4 has 0 orders; order #106 has NULL customer_id',
+            runsAs: ['JOIN'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [4])), ordersTable(markRows(ORDER_ROWS, [106]))],
+              joinLinks: [
+                { leftRowId: 4, rightRowId: null, label: 'no orders', matched: false },
+                { leftRowId: 'NULL', rightRowId: 106, label: 'guest order', matched: false },
+              ],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-02-01-5',
+            slug: 'one-to-many-duplication',
+            title: 'Joined rows repeat the "one" side',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Maya Lin placed two orders (#101 and #102), so Maya appears twice in the joined result—once per matching order.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id, o.total_amount\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id\nWHERE c.customer_id = 1;',
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1])), ordersTable(markRows(ORDER_ROWS, [101, 102]))],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'total_amount'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 160] },
+                  { id: 102, cells: ['Maya Lin', 102, 75] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-02',
+        slug: 'inner-join',
+        chapterId: 'ch-02',
+        title: 'INNER JOIN',
+        subtitle: 'Two tables, one page',
+        steps: [
+          {
+            id: 's-02-02-1',
+            slug: 'two-tables-one-page',
+            title: 'Two tables, one page',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'The admin orders screen needs the order date and total from orders alongside the customer name from customers.',
+            ],
+            sql: 'SELECT * FROM orders;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS), customersTable(CUSTOMER_ROWS)],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-02-02-2',
+            slug: 'matching-on-customer-id',
+            title: 'Pair rows where ON is true',
+            badge: 'JOIN',
+            paragraphs: [
+              'INNER JOIN (or just JOIN) emits a combined row only when o.customer_id matches c.customer_id.',
+              'Orders #101–#104 pair up cleanly. Order #106 (NULL) and Customer #4 (Noah) have no partner, so both are excluded.',
+            ],
+            sql: 'SELECT o.order_id, c.full_name, o.status, o.total_amount\nFROM orders o\nINNER JOIN customers c ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104])), customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3]))],
+              joinLinks: [
+                { leftRowId: 101, rightRowId: 1, label: 'Maya', matched: true },
+                { leftRowId: 102, rightRowId: 1, label: 'Maya', matched: true },
+                { leftRowId: 103, rightRowId: 2, label: 'Liam', matched: true },
+                { leftRowId: 104, rightRowId: 3, label: 'Sofia', matched: true },
+                { leftRowId: 106, rightRowId: null, label: 'dropped', matched: false },
+              ],
+              queryResult: {
+                columns: ['order_id', 'full_name', 'status', 'total_amount'],
+                rows: [
+                  { id: 101, cells: [101, 'Maya Lin', 'paid', 160] },
+                  { id: 102, cells: [102, 'Maya Lin', 'paid', 75] },
+                  { id: 103, cells: [103, 'Liam Patel', 'paid', 120] },
+                  { id: 104, cells: [104, 'Sofia Gomez', 'pending', 90] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-02-3',
+            slug: 'join-plus-where',
+            title: 'Filter joined rows with WHERE',
+            badge: 'QUERY',
+            paragraphs: [
+              'After FROM and JOIN combine the pairs, WHERE narrows the result—for example, keeping only paid orders.',
+            ],
+            sql: "SELECT o.order_id, c.full_name, o.total_amount\nFROM orders o\nINNER JOIN customers c ON o.customer_id = c.customer_id\nWHERE o.status = 'paid';",
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103])), customersTable(markRows(CUSTOMER_ROWS, [1, 2]))],
+              queryResult: {
+                columns: ['order_id', 'full_name', 'total_amount'],
+                rows: [
+                  { id: 101, cells: [101, 'Maya Lin', 160] },
+                  { id: 102, cells: [102, 'Maya Lin', 75] },
+                  { id: 103, cells: [103, 'Liam Patel', 120] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-02-4',
+            slug: 'chain-three-tables',
+            title: 'Chaining multiple JOINs',
+            badge: 'JOIN',
+            paragraphs: [
+              'You can chain another JOIN right onto the result—connecting customers → orders → order_items in a single query.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id, i.product_name\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id\nJOIN order_items i ON i.order_id = o.order_id;',
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104]))],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'product_name'],
+                rows: [
+                  { id: 'i1', cells: ['Maya Lin', 101, 'Dry Bag'] },
+                  { id: 'i2', cells: ['Maya Lin', 101, 'Lantern'] },
+                  { id: 'i3', cells: ['Maya Lin', 102, 'Camp Stool'] },
+                  { id: 'i4', cells: ['Liam Patel', 103, 'Dry Bag'] },
+                  { id: 'i5', cells: ['Sofia Gomez', 104, 'Sleeping Mat'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-02-5',
+            slug: 'render-joined-cards',
+            title: 'One query powers the page',
+            badge: 'RESULT',
+            paragraphs: [
+              'Instead of querying customers and orders separately, the page renders each joined row directly into an order card.',
+            ],
+            sql: 'SELECT o.order_id, c.full_name, o.total_amount\nFROM orders o\nINNER JOIN customers c ON o.customer_id = c.customer_id\nORDER BY o.order_id;',
+            activeSqlLines: [1, 2, 3, 4],
+            runsAs: ['FROM', 'JOIN', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104])), customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3]))],
+              queryResult: {
+                columns: ['order_id', 'full_name', 'total_amount'],
+                rows: [
+                  { id: 101, cells: [101, 'Maya Lin', 160] },
+                  { id: 102, cells: [102, 'Maya Lin', 75] },
+                  { id: 103, cells: [103, 'Liam Patel', 120] },
+                  { id: 104, cells: [104, 'Sofia Gomez', 90] },
+                ],
+              },
+              app: {
+                url: 'trail.example/admin/orders',
+                title: 'Recent Orders',
+                subtitle: '4 matched orders',
+                mode: 'cards',
+                badge: '4 rows → 4 cards',
+                cards: [
+                  { title: 'Order #101 · Maya Lin', meta: 'paid', price: '$160' },
+                  { title: 'Order #102 · Maya Lin', meta: 'paid', price: '$75' },
+                  { title: 'Order #103 · Liam Patel', meta: 'paid', price: '$120' },
+                  { title: 'Order #104 · Sofia Gomez', meta: 'pending', price: '$90' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-03',
+        slug: 'left-join',
+        chapterId: 'ch-02',
+        title: 'LEFT JOIN',
+        subtitle: 'Someone is missing',
+        steps: [
+          {
+            id: 's-02-03-1',
+            slug: 'someone-is-missing',
+            title: 'Someone is missing',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'With INNER JOIN, Noah Kim (#4) vanished from the customer directory because he has not placed an order yet.',
+              'If we want to list EVERY customer—even those with zero orders—INNER JOIN drops the very people we are looking for.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id\nFROM customers c\nINNER JOIN orders o ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104]))],
+              callouts: [{ text: 'Noah Kim (#4) is missing!', tone: 'warn', target: 'result' }],
+              queryResult: {
+                columns: ['full_name', 'order_id'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101] },
+                  { id: 102, cells: ['Maya Lin', 102] },
+                  { id: 103, cells: ['Liam Patel', 103] },
+                  { id: 104, cells: ['Sofia Gomez', 104] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-03-2',
+            slug: 'left-join-keeps-left-table',
+            title: 'LEFT JOIN keeps every left row',
+            badge: 'JOIN',
+            paragraphs: [
+              'LEFT JOIN keeps every row from the left table (customers). When a customer has no matching row in orders, the right-side columns are filled with NULL.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id, o.total_amount\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3, 4])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104]))],
+              joinLinks: [
+                { leftRowId: 1, rightRowId: 101, matched: true },
+                { leftRowId: 2, rightRowId: 103, matched: true },
+                { leftRowId: 3, rightRowId: 104, matched: true },
+                { leftRowId: 4, rightRowId: null, label: 'kept with NULL', matched: false },
+              ],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'total_amount'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 160] },
+                  { id: 102, cells: ['Maya Lin', 102, 75] },
+                  { id: 103, cells: ['Liam Patel', 103, 120] },
+                  { id: 104, cells: ['Sofia Gomez', 104, 90] },
+                  { id: 4, cells: ['Noah Kim', null, null], state: 'picked' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-03-3',
+            slug: 'find-unmatched-anti-join',
+            title: 'Find customers with zero orders',
+            badge: 'QUERY',
+            paragraphs: [
+              'Pairing LEFT JOIN with WHERE o.order_id IS NULL isolates only the unmatched rows—an essential pattern called an anti-join.',
+            ],
+            sql: 'SELECT c.customer_id, c.full_name\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.order_id IS NULL;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [4])), ordersTable(markRows(ORDER_ROWS, []))],
+              queryResult: {
+                columns: ['customer_id', 'full_name'],
+                rows: [{ id: 4, cells: [4, 'Noah Kim'], state: 'picked' }],
+              },
+            },
+          },
+          {
+            id: 's-02-03-4',
+            slug: 'coalesce-left-join-totals',
+            title: 'Display 0 instead of NULL',
+            badge: 'RESULT',
+            paragraphs: [
+              'Wrapping o.total_amount in COALESCE(..., 0) keeps the UI clean so Noah displays "$0" instead of an empty cell.',
+            ],
+            sql: 'SELECT c.full_name,\n  COALESCE(SUM(o.total_amount), 0) AS total_spent\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nGROUP BY c.customer_id, c.full_name;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'JOIN', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3, 4]))],
+              queryResult: {
+                columns: ['full_name', 'total_spent'],
+                computedCols: ['total_spent'],
+                rows: [
+                  { id: 1, cells: ['Maya Lin', 235] },
+                  { id: 2, cells: ['Liam Patel', 120] },
+                  { id: 3, cells: ['Sofia Gomez', 90] },
+                  { id: 4, cells: ['Noah Kim', 0] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-04',
+        slug: 'right-and-full-outer-join',
+        chapterId: 'ch-02',
+        title: 'RIGHT & FULL OUTER JOIN',
+        subtitle: 'RIGHT JOIN keeps every order',
+        steps: [
+          {
+            id: 's-02-04-1',
+            slug: 'right-join-keeps-every-order',
+            title: 'RIGHT JOIN keeps every order',
+            badge: 'JOIN',
+            paragraphs: [
+              'RIGHT JOIN is the mirror image of LEFT JOIN: it keeps every row from the right table (orders), including guest order #106 whose customer_id is NULL.',
+            ],
+            sql: 'SELECT o.order_id, c.full_name, o.total_amount\nFROM customers c\nRIGHT JOIN orders o ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104, 106]))],
+              queryResult: {
+                columns: ['order_id', 'full_name', 'total_amount'],
+                rows: [
+                  { id: 101, cells: [101, 'Maya Lin', 160] },
+                  { id: 102, cells: [102, 'Maya Lin', 75] },
+                  { id: 103, cells: [103, 'Liam Patel', 120] },
+                  { id: 104, cells: [104, 'Sofia Gomez', 90] },
+                  { id: 106, cells: [106, null, 30], state: 'picked' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-04-2',
+            slug: 'prefer-left-join-for-readability',
+            title: 'Usually rewrite RIGHT as LEFT',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Most teams put the primary table first and use LEFT JOIN (FROM orders LEFT JOIN customers) because reading left-to-right is easier to follow.',
+            ],
+            sql: 'SELECT o.order_id, c.full_name, o.total_amount\nFROM orders o\nLEFT JOIN customers c ON o.customer_id = c.customer_id;',
+            activeSqlLines: [2, 3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104, 106])), customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3]))],
+              queryResult: {
+                columns: ['order_id', 'full_name', 'total_amount'],
+                rows: [
+                  { id: 101, cells: [101, 'Maya Lin', 160] },
+                  { id: 102, cells: [102, 'Maya Lin', 75] },
+                  { id: 103, cells: [103, 'Liam Patel', 120] },
+                  { id: 104, cells: [104, 'Sofia Gomez', 90] },
+                  { id: 106, cells: [106, null, 30] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-04-3',
+            slug: 'full-outer-join-keeps-both',
+            title: 'FULL OUTER JOIN keeps both sides',
+            badge: 'JOIN',
+            paragraphs: [
+              'FULL OUTER JOIN preserves unmatched rows from BOTH tables: Noah Kim (#4) stays with NULL order columns, AND guest order #106 stays with NULL customer columns.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id, o.total_amount\nFROM customers c\nFULL OUTER JOIN orders o ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3, 4])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104, 106]))],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'total_amount'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 160] },
+                  { id: 102, cells: ['Maya Lin', 102, 75] },
+                  { id: 103, cells: ['Liam Patel', 103, 120] },
+                  { id: 104, cells: ['Sofia Gomez', 104, 90] },
+                  { id: 4, cells: ['Noah Kim', null, null], state: 'picked' },
+                  { id: 106, cells: [null, 106, 30], state: 'picked' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-04-4',
+            slug: 'reconcile-mismatches',
+            title: 'Reconciling mismatches with FULL JOIN',
+            badge: 'QUERY',
+            paragraphs: [
+              'FULL OUTER JOIN is a go-to tool for data audits—filter WHERE left_id IS NULL OR right_id IS NULL to inspect every orphan on either side.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id\nFROM customers c\nFULL OUTER JOIN orders o ON o.customer_id = c.customer_id\nWHERE c.customer_id IS NULL OR o.order_id IS NULL;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [4])), ordersTable(markRows(ORDER_ROWS, [106]))],
+              queryResult: {
+                columns: ['full_name', 'order_id'],
+                rows: [
+                  { id: 4, cells: ['Noah Kim', null] },
+                  { id: 106, cells: [null, 106] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-05',
+        slug: 'cross-join',
+        chapterId: 'ch-02',
+        title: 'CROSS JOIN',
+        subtitle: 'Two short lists',
+        steps: [
+          {
+            id: 's-02-05-1',
+            slug: 'two-short-lists',
+            title: 'Two short lists',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Suppose you have 2 colors (Amber, Slate) and 3 sizes (S, M, L), and you want to generate every possible product SKU combination.',
+            ],
+            sql: '-- 2 colors × 3 sizes = 6 variants',
+            runsAs: [],
+            visual: {
+              tables: [
+                { name: 'colors', columns: ['color'], rows: [{ id: 1, cells: ['Amber'] }, { id: 2, cells: ['Slate'] }] },
+                { name: 'sizes', columns: ['size'], rows: [{ id: 1, cells: ['S'] }, { id: 2, cells: ['M'] }, { id: 3, cells: ['L'] }] },
+              ],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-02-05-2',
+            slug: 'cartesian-product',
+            title: 'Every row paired with every row',
+            badge: 'JOIN',
+            paragraphs: [
+              'CROSS JOIN takes no ON condition. It pairs every row from the left list with every row from the right list (Cartesian product: 2 × 3 = 6 rows).',
+            ],
+            sql: 'SELECT c.color, s.size\nFROM colors c\nCROSS JOIN sizes s;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [
+                { name: 'colors', columns: ['color'], rows: [{ id: 1, cells: ['Amber'], state: 'picked' }, { id: 2, cells: ['Slate'], state: 'picked' }] },
+                { name: 'sizes', columns: ['size'], rows: [{ id: 1, cells: ['S'], state: 'picked' }, { id: 2, cells: ['M'], state: 'picked' }, { id: 3, cells: ['L'], state: 'picked' }] },
+              ],
+              queryResult: {
+                columns: ['color', 'size'],
+                rows: [
+                  { id: 1, cells: ['Amber', 'S'] },
+                  { id: 2, cells: ['Amber', 'M'] },
+                  { id: 3, cells: ['Amber', 'L'] },
+                  { id: 4, cells: ['Slate', 'S'] },
+                  { id: 5, cells: ['Slate', 'M'] },
+                  { id: 6, cells: ['Slate', 'L'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-05-3',
+            slug: 'calendar-grid-pattern',
+            title: 'Filling missing months in reports',
+            badge: 'QUERY',
+            paragraphs: [
+              'CROSS JOIN shines when building a complete reporting grid (all gear_groups × all months) before LEFT JOINing sales so zero-sale months still appear.',
+            ],
+            sql: 'SELECT m.month, g.gear_group\nFROM months m\nCROSS JOIN gear_groups g;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['month', 'gear_group'],
+                rows: [
+                  { id: 1, cells: ['2026-01', 'Camp Gear'] },
+                  { id: 2, cells: ['2026-01', 'Night Gear'] },
+                  { id: 3, cells: ['2026-02', 'Camp Gear'] },
+                  { id: 4, cells: ['2026-02', 'Night Gear'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-05-4',
+            slug: 'watch-out-for-scale',
+            title: 'Watch the multiplication size',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'CROSS JOINing two 10,000-row tables produces 100,000,000 rows. Keep CROSS JOIN for small dimension lists or deliberate grids.',
+            ],
+            sql: '-- 10,000 × 10,000 = 100,000,000 rows!',
+            runsAs: [],
+            visual: {
+              tables: [],
+              callouts: [{ text: 'N × M rows grows multiplicatively', tone: 'warn', target: 'result' }],
+              queryResult: null,
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-06',
+        slug: 'self-join',
+        chapterId: 'ch-02',
+        title: 'Self join',
+        subtitle: 'A key into the same table',
+        steps: [
+          {
+            id: 's-02-06-1',
+            slug: 'a-key-into-the-same-table',
+            title: 'A key into the same table',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'In employees, manager_id holds the emp_id of another row inside the very same employees table.',
+              'To print "Marcus Chen reports to Elena Vance", we join employees to itself using two distinct aliases.',
+            ],
+            sql: 'SELECT emp_id, emp_name, manager_id\nFROM employees;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [{ name: 'employees', columns: EMPLOYEE_COLUMNS, rows: EMPLOYEE_ROWS, pkCol: 'emp_id', fkCol: 'manager_id' }],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-02-06-2',
+            slug: 'two-aliases-e-and-m',
+            title: 'Give the table two aliases: e and m',
+            badge: 'JOIN',
+            paragraphs: [
+              'LEFT JOIN employees m ON e.manager_id = m.emp_id treats e as the employee copy and m as the manager copy.',
+              'Using LEFT JOIN ensures Elena Vance (CEO, manager_id IS NULL) stays in the output with manager_name = NULL.',
+            ],
+            sql: 'SELECT e.emp_name AS employee,\n  m.emp_name AS manager\nFROM employees e\nLEFT JOIN employees m ON e.manager_id = m.emp_id;',
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [{ name: 'employees (e & m)', columns: EMPLOYEE_COLUMNS, rows: markRows(EMPLOYEE_ROWS, [1, 2, 3, 4, 5]) }],
+              joinLinks: [
+                { leftRowId: 2, rightRowId: 1, label: 'Marcus → Elena', matched: true },
+                { leftRowId: 4, rightRowId: 2, label: 'Samira → Marcus', matched: true },
+              ],
+              queryResult: {
+                columns: ['employee', 'manager'],
+                rows: [
+                  { id: 1, cells: ['Elena Vance', null] },
+                  { id: 2, cells: ['Marcus Chen', 'Elena Vance'] },
+                  { id: 3, cells: ['Priya Nair', 'Elena Vance'] },
+                  { id: 4, cells: ['Samira Al-Mansoor', 'Marcus Chen'] },
+                  { id: 5, cells: ['Diego Torres', 'Marcus Chen'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-06-3',
+            slug: 'compare-pairs-in-same-table',
+            title: 'Comparing sibling rows in one table',
+            badge: 'QUERY',
+            paragraphs: [
+              'Self joins also compare peers—for example, finding pairs of products in the same gear_group without pairing a row with itself (a.record_id < b.record_id).',
+            ],
+            sql: 'SELECT a.display_name AS item_a, b.display_name AS item_b\nFROM gear_catalog a\nJOIN gear_catalog b\n  ON a.gear_group = b.gear_group\n AND a.record_id < b.record_id;',
+            activeSqlLines: [4, 5],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [2, 3, 6]))],
+              queryResult: {
+                columns: ['item_a', 'item_b'],
+                rows: [
+                  { id: 1, cells: ['Dry Bag', 'Camp Stool'] },
+                  { id: 2, cells: ['Dry Bag', 'Sleeping Mat'] },
+                  { id: 3, cells: ['Camp Stool', 'Sleeping Mat'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-06-4',
+            slug: 'fixed-depth-vs-recursive',
+            title: 'One hop vs arbitrary depth',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'A single self join goes one level up (employee → manager). To walk a full chain of arbitrary depth (employee → manager → CEO), you will use a Recursive CTE in Chapter 04.',
+            ],
+            sql: '-- 1 self join = 1 hop; N levels = WITH RECURSIVE',
+            runsAs: [],
+            visual: {
+              tables: [{ name: 'employees', columns: EMPLOYEE_COLUMNS, rows: EMPLOYEE_ROWS }],
+              queryResult: null,
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-07',
+        slug: 'filtering-after-left-join',
+        chapterId: 'ch-02',
+        title: 'Filtering After LEFT JOIN',
+        subtitle: 'Every customer, as before',
+        steps: [
+          {
+            id: 's-02-07-1',
+            slug: 'every-customer-as-before',
+            title: 'Every customer, as before',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Start with LEFT JOIN customers c LEFT JOIN orders o ON o.customer_id = c.customer_id. All 4 customers appear, including Noah Kim with NULL order columns.',
+            ],
+            sql: 'SELECT c.full_name, o.order_id, o.status\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3, 4])), ordersTable(ORDER_ROWS)],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'status'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 'paid'] },
+                  { id: 102, cells: ['Maya Lin', 102, 'paid'] },
+                  { id: 103, cells: ['Liam Patel', 103, 'paid'] },
+                  { id: 104, cells: ['Sofia Gomez', 104, 'pending'] },
+                  { id: 4, cells: ['Noah Kim', null, null] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-07-2',
+            slug: 'where-turns-left-into-inner',
+            title: 'Trap: WHERE o.status = \'paid\' drops Noah!',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'If you put o.status = \'paid\' in WHERE, Noah’s row (where o.status is NULL) fails the check and disappears—silently turning your LEFT JOIN into an INNER JOIN!',
+            ],
+            sql: "-- TRAP: silently drops Sofia and Noah!\nSELECT c.full_name, o.order_id, o.status\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.status = 'paid';",
+            activeSqlLines: [5],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2]))],
+              callouts: [{ text: 'LEFT JOIN became INNER JOIN!', tone: 'danger', target: 'result' }],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'status'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 'paid'] },
+                  { id: 102, cells: ['Maya Lin', 102, 'paid'] },
+                  { id: 103, cells: ['Liam Patel', 103, 'paid'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-07-3',
+            slug: 'put-right-filter-in-on',
+            title: 'Fix: put right-table filter inside ON',
+            badge: 'JOIN',
+            paragraphs: [
+              'Moving AND o.status = \'paid\' into the ON clause filters orders BEFORE pairing. Every customer stays in the result, and Sofia/Noah simply get NULL for paid orders.',
+            ],
+            sql: "SELECT c.full_name, o.order_id, o.status\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.customer_id\n AND o.status = 'paid';",
+            activeSqlLines: [5],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3, 4])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103]))],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'status'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 'paid'] },
+                  { id: 102, cells: ['Maya Lin', 102, 'paid'] },
+                  { id: 103, cells: ['Liam Patel', 103, 'paid'] },
+                  { id: 3, cells: ['Sofia Gomez', null, null], state: 'picked' },
+                  { id: 4, cells: ['Noah Kim', null, null], state: 'picked' },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-07-4',
+            slug: 'where-on-left-table-is-fine',
+            title: 'WHERE on the left table stays safe',
+            badge: 'QUERY',
+            paragraphs: [
+              'Filtering the LEFT table (WHERE c.tier = \'Pro\') in WHERE is completely safe—it keeps Pro customers while preserving their NULL-padded unmatched status.',
+            ],
+            sql: "SELECT c.full_name, o.order_id, o.status\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.customer_id AND o.status = 'paid'\nWHERE c.tier = 'Pro';",
+            activeSqlLines: [5],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 3]))],
+              queryResult: {
+                columns: ['full_name', 'order_id', 'status'],
+                rows: [
+                  { id: 101, cells: ['Maya Lin', 101, 'paid'] },
+                  { id: 102, cells: ['Maya Lin', 102, 'paid'] },
+                  { id: 3, cells: ['Sofia Gomez', null, null] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-02-08',
+        slug: 'exists-and-not-exists',
+        chapterId: 'ch-02',
+        title: 'EXISTS & NOT EXISTS',
+        subtitle: 'The join way repeats people',
+        steps: [
+          {
+            id: 's-02-08-1',
+            slug: 'the-join-way-repeats-people',
+            title: 'The join way repeats people',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'If we just want a list of customers who have placed at least one order, a regular JOIN outputs Maya Lin twice because she has two orders.',
+            ],
+            sql: 'SELECT c.customer_id, c.full_name\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3]))],
+              callouts: [{ text: 'Maya Lin appears twice!', tone: 'warn', target: 'result' }],
+              queryResult: {
+                columns: ['customer_id', 'full_name'],
+                rows: [
+                  { id: 'r1', cells: [1, 'Maya Lin'] },
+                  { id: 'r2', cells: [1, 'Maya Lin'] },
+                  { id: 'r3', cells: [2, 'Liam Patel'] },
+                  { id: 'r4', cells: [3, 'Sofia Gomez'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-08-2',
+            slug: 'exists-checks-without-multiplying',
+            title: 'EXISTS stops at the first match',
+            badge: 'QUERY',
+            paragraphs: [
+              'WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id) tests whether at least one matching order exists without multiplying customer rows.',
+            ],
+            sql: 'SELECT c.customer_id, c.full_name\nFROM customers c\nWHERE EXISTS (\n  SELECT 1 FROM orders o\n  WHERE o.customer_id = c.customer_id\n);',
+            activeSqlLines: [3, 4, 5],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3])), ordersTable(ORDER_ROWS)],
+              queryResult: {
+                columns: ['customer_id', 'full_name'],
+                rows: [
+                  { id: 1, cells: [1, 'Maya Lin'] },
+                  { id: 2, cells: [2, 'Liam Patel'] },
+                  { id: 3, cells: [3, 'Sofia Gomez'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-02-08-3',
+            slug: 'not-exists-safe-with-nulls',
+            title: 'NOT EXISTS is safe with NULLs',
+            badge: 'QUERY',
+            paragraphs: [
+              'Unlike NOT IN (which returns 0 rows if the subquery ever contains a NULL!), NOT EXISTS handles NULLs in orders.customer_id cleanly.',
+            ],
+            sql: 'SELECT c.customer_id, c.full_name\nFROM customers c\nWHERE NOT EXISTS (\n  SELECT 1 FROM orders o\n  WHERE o.customer_id = c.customer_id\n);',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [4])), ordersTable(ORDER_ROWS)],
+              queryResult: {
+                columns: ['customer_id', 'full_name'],
+                rows: [{ id: 4, cells: [4, 'Noah Kim'], state: 'picked' }],
+              },
+            },
+          },
+          {
+            id: 's-02-08-4',
+            slug: 'not-in-null-trap',
+            title: 'Why NOT IN breaks on NULL',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Because order #106 has customer_id = NULL, x NOT IN (1, 2, 3, NULL) evaluates to x != NULL → UNKNOWN, returning an empty table!',
+            ],
+            sql: '-- DANGER: returns 0 rows because orders has a NULL!\nSELECT full_name FROM customers\nWHERE customer_id NOT IN (SELECT customer_id FROM orders);',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [106]))],
+              callouts: [{ text: 'NOT IN + NULL = 0 rows!', tone: 'danger', target: 'result' }],
+              queryResult: { columns: ['full_name'], rows: [] },
+            },
+          },
+          {
+            id: 's-02-08-5',
+            slug: 'exists-short-circuits',
+            title: 'Fast short-circuiting with indexes',
+            badge: 'INDEX',
+            paragraphs: [
+              'PostgreSQL can stop scanning orders the moment it sees the first order for Maya, making EXISTS fast on large tables.',
+            ],
+            sql: 'SELECT c.full_name FROM customers c\nWHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.customer_id);',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3]))],
+              queryResult: {
+                columns: ['full_name'],
+                rows: [
+                  { id: 1, cells: ['Maya Lin'] },
+                  { id: 2, cells: ['Liam Patel'] },
+                  { id: 3, cells: ['Sofia Gomez'] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'ch-03',
+    number: '03',
+    title: 'Grouping & Aggregation',
+    description: 'Summarize rows with COUNT, SUM, AVG, dates, GROUP BY, HAVING, pivoting, and logical query order.',
+    lessons: [
+      {
+        id: 'l-03-01',
+        slug: 'aggregates-basics',
+        chapterId: 'ch-03',
+        title: 'COUNT, SUM, AVG, MIN, MAX',
+        subtitle: 'Many rows, one number',
+        steps: [
+          {
+            id: 's-03-01-1',
+            slug: 'many-rows-one-number',
+            title: 'Many rows, one number',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Aggregate functions fold many input rows into a single summary value. COUNT(*) counts rows; SUM adds numbers; AVG averages them.',
+            ],
+            sql: 'SELECT COUNT(*) AS product_count,\n  SUM(unit_price) AS catalog_sum,\n  ROUND(AVG(unit_price), 2) AS avg_price,\n  MIN(unit_price) AS cheapest,\n  MAX(unit_price) AS priciest\nFROM gear_catalog;',
+            activeSqlLines: [1, 2, 3, 4, 5],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 4, 5, 6]))],
+              queryResult: {
+                columns: ['product_count', 'catalog_sum', 'avg_price', 'cheapest', 'priciest'],
+                computedCols: ['product_count', 'catalog_sum', 'avg_price', 'cheapest', 'priciest'],
+                rows: [{ id: 1, cells: [6, 397, '66.17', 12, 120] }],
+              },
+            },
+          },
+          {
+            id: 's-03-01-2',
+            slug: 'where-runs-before-aggregate',
+            title: 'WHERE filters before aggregating',
+            badge: 'AGGREGATE',
+            paragraphs: [
+              'Filtering with WHERE unit_price >= 50 narrows the rows first, so AVG and COUNT summarize only the surviving items.',
+            ],
+            sql: 'SELECT COUNT(*) AS count_50_plus,\n  ROUND(AVG(unit_price), 2) AS avg_50_plus\nFROM gear_catalog\nWHERE unit_price >= 50;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [2, 3, 5, 6]))],
+              queryResult: {
+                columns: ['count_50_plus', 'avg_50_plus'],
+                computedCols: ['count_50_plus', 'avg_50_plus'],
+                rows: [{ id: 1, cells: [4, '86.25'] }],
+              },
+            },
+          },
+          {
+            id: 's-03-01-3',
+            slug: 'avg-skips-nulls',
+            title: 'Aggregates ignore NULLs',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'AVG(col), SUM(col), MIN(col), and MAX(col) skip NULL values completely—if 4 of 5 rows have values and 1 is NULL, AVG divides by 4.',
+            ],
+            sql: 'SELECT COUNT(*) AS all_orders,\n  COUNT(customer_id) AS known_customers\nFROM orders;',
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS, { highlightedCols: ['customer_id'] })],
+              queryResult: {
+                columns: ['all_orders', 'known_customers'],
+                computedCols: ['all_orders', 'known_customers'],
+                rows: [{ id: 1, cells: [5, 4] }],
+              },
+            },
+          },
+          {
+            id: 's-03-01-4',
+            slug: 'empty-input-sum-is-null',
+            title: 'COUNT on 0 rows is 0; SUM is NULL',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'When WHERE matches zero rows, COUNT(*) returns 0, whereas SUM, AVG, MIN, and MAX return NULL. Wrap SUM in COALESCE(SUM(...), 0) when your app expects 0.',
+            ],
+            sql: 'SELECT COUNT(*) AS n,\n  COALESCE(SUM(unit_price), 0) AS total\nFROM gear_catalog\nWHERE unit_price > 999;',
+            activeSqlLines: [2, 4],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, []))],
+              queryResult: {
+                columns: ['n', 'total'],
+                rows: [{ id: 1, cells: [0, 0] }],
+              },
+            },
+          },
+          {
+            id: 's-03-01-5',
+            slug: 'cant-mix-raw-and-aggregate',
+            title: 'Cannot mix ungrouped columns',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'SELECT display_name, MAX(unit_price) FROM gear_catalog errors in PostgreSQL because display_name has 6 values while MAX has 1. Use GROUP BY or ORDER BY ... LIMIT 1 instead.',
+            ],
+            sql: '-- Correct way to get the priciest product row:\nSELECT display_name, unit_price\nFROM gear_catalog\nORDER BY unit_price DESC\nLIMIT 1;',
+            activeSqlLines: [4, 5],
+            runsAs: ['FROM', 'SELECT', 'ORDER BY', 'LIMIT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [2]))],
+              queryResult: { columns: ['display_name', 'unit_price'], rows: [{ id: 2, cells: ['Dry Bag', 120] }] },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-03-02',
+        slug: 'dates-timestamps-timezones',
+        chapterId: 'ch-03',
+        title: 'Dates, Timestamps & Time Zones',
+        subtitle: 'Every order is its own moment',
+        steps: [
+          {
+            id: 's-03-02-1',
+            slug: 'every-order-is-its-own-moment',
+            title: 'Every order is its own moment',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Orders happen on individual timestamps (2026-01-10, 2026-02-14, 2026-02-19). Grouping by the raw timestamp produces one group per second.',
+            ],
+            sql: 'SELECT order_id, order_date, total_amount\nFROM orders;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS, { highlightedCols: ['order_date'] })],
+              queryResult: {
+                columns: ['order_id', 'order_date', 'total_amount'],
+                rows: ORDER_ROWS.map((r) => ({ id: r.id, cells: [r.cells[0], r.cells[2], r.cells[4]] })),
+              },
+            },
+          },
+          {
+            id: 's-03-02-2',
+            slug: 'date-trunc-buckets',
+            title: 'Roll up into months with DATE_TRUNC',
+            badge: 'AGGREGATE',
+            paragraphs: [
+              "DATE_TRUNC('month', order_date) snaps every timestamp back to the first day of its month, allowing GROUP BY to sum monthly revenue.",
+            ],
+            sql: "SELECT DATE_TRUNC('month', order_date)::date AS month,\n  SUM(total_amount) AS revenue\nFROM orders\nGROUP BY 1\nORDER BY 1;",
+            activeSqlLines: [1, 4],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS, { highlightedCols: ['order_date'] })],
+              queryResult: {
+                columns: ['month', 'revenue'],
+                computedCols: ['month', 'revenue'],
+                rows: [
+                  { id: 1, cells: ['2026-01-01', 160] },
+                  { id: 2, cells: ['2026-02-01', 195] },
+                  { id: 3, cells: ['2026-03-01', 120] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-02-3',
+            slug: 'timestamptz-for-events',
+            title: 'Store instants as TIMESTAMPTZ',
+            badge: 'SCHEMA',
+            paragraphs: [
+              'In PostgreSQL, always store event times as TIMESTAMPTZ (timestamp with time zone) in UTC and convert to the user’s timezone only when displaying.',
+            ],
+            sql: "SELECT created_at AT TIME ZONE 'America/Los_Angeles'\nFROM events;",
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['utc_stored', 'pacific_display'],
+                rows: [{ id: 1, cells: ['2026-03-02 02:30:00+00', '2026-03-01 18:30:00'] }],
+              },
+            },
+          },
+          {
+            id: 's-03-02-4',
+            slug: 'half-open-date-ranges',
+            title: 'Use half-open ranges for dates',
+            badge: 'QUERY',
+            paragraphs: [
+              'Never use BETWEEN for timestamps (it misses 23:59:59.500 or double-counts midnight). Use >= start AND < next_month_start.',
+            ],
+            sql: "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= '2026-02-01'\n  AND order_date <  '2026-03-01';",
+            activeSqlLines: [3, 4],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [102, 103]))],
+              queryResult: {
+                columns: ['order_id', 'order_date'],
+                rows: [
+                  { id: 102, cells: [102, '2026-02-14'] },
+                  { id: 103, cells: [103, '2026-02-19'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-02-5',
+            slug: 'sargable-date-predicates',
+            title: 'Keep columns bare so indexes work',
+            badge: 'INDEX',
+            paragraphs: [
+              'Writing WHERE EXTRACT(MONTH FROM order_date) = 2 prevents using an index on order_date. Writing order_date >= ... AND order_date < ... stays index-friendly!',
+            ],
+            sql: "-- Index-friendly:\nWHERE order_date >= '2026-02-01' AND order_date < '2026-03-01'",
+            activeSqlLines: [2],
+            runsAs: ['WHERE'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [102, 103]))],
+              queryResult: null,
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-03-03',
+        slug: 'group-by',
+        chapterId: 'ch-03',
+        title: 'GROUP BY',
+        subtitle: 'One total for the whole shop',
+        steps: [
+          {
+            id: 's-03-03-1',
+            slug: 'one-total-for-the-whole-shop',
+            title: 'One total for the whole shop',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'SELECT COUNT(*), AVG(unit_price) FROM gear_catalog folds all 6 products into a single shop-wide summary row.',
+            ],
+            sql: 'SELECT COUNT(*) AS items, ROUND(AVG(unit_price), 2) AS avg_price\nFROM gear_catalog;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [gearTable(markRows(GEAR_ROWS, [1, 2, 3, 4, 5, 6]))],
+              queryResult: {
+                columns: ['items', 'avg_price'],
+                rows: [{ id: 1, cells: [6, '66.17'] }],
+              },
+            },
+          },
+          {
+            id: 's-03-03-2',
+            slug: 'split-into-buckets',
+            title: 'Sort rows into category buckets',
+            badge: 'AGGREGATE',
+            paragraphs: [
+              'GROUP BY gear_group puts every row with the same gear_group into its own bucket before computing COUNT(*) and AVG(unit_price) per bucket.',
+            ],
+            sql: 'SELECT gear_group, COUNT(*) AS items,\n  ROUND(AVG(unit_price), 2) AS avg_price\nFROM gear_catalog\nGROUP BY gear_group;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS, { highlightedCols: ['gear_group'] })],
+              groupDiagram: {
+                title: 'GROUP BY gear_group',
+                mode: 'groupby',
+                buckets: [
+                  { groupLabel: 'Camp Gear', rows: ['Dry Bag', 'Camp Stool', 'Sleeping Mat'], summary: '3 items · avg $95.00' },
+                  { groupLabel: 'Night Gear', rows: ['Lantern'], summary: '1 item · avg $40.00' },
+                  { groupLabel: 'Cookware', rows: ['Mixing Jug'], summary: '1 item · avg $12.00' },
+                  { groupLabel: 'Accessories', rows: ['Recharge Plug'], summary: '1 item · avg $60.00' },
+                ],
+              },
+              queryResult: {
+                columns: ['gear_group', 'items', 'avg_price'],
+                rows: [
+                  { id: 1, cells: ['Camp Gear', 3, '95.00'] },
+                  { id: 2, cells: ['Night Gear', 1, '40.00'] },
+                  { id: 3, cells: ['Cookware', 1, '12.00'] },
+                  { id: 4, cells: ['Accessories', 1, '60.00'] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-03-3',
+            slug: 'rows-fold-away',
+            title: 'Individual rows fold into one row per group',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Notice that 6 input rows folded down into 4 output rows—you can no longer read individual display_name values unless you aggregate them too.',
+            ],
+            sql: 'SELECT gear_group, MIN(unit_price) AS min_p, MAX(unit_price) AS max_p\nFROM gear_catalog\nGROUP BY gear_group;',
+            activeSqlLines: [1, 3],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              queryResult: {
+                columns: ['gear_group', 'min_p', 'max_p'],
+                rows: [
+                  { id: 1, cells: ['Camp Gear', 75, 120] },
+                  { id: 2, cells: ['Night Gear', 40, 40] },
+                  { id: 3, cells: ['Cookware', 12, 12] },
+                  { id: 4, cells: ['Accessories', 60, 60] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-03-4',
+            slug: 'group-by-multiple-columns',
+            title: 'Grouping by multiple columns',
+            badge: 'QUERY',
+            paragraphs: [
+              'Listing multiple columns in GROUP BY creates one bucket per unique combination—for example, per customer and order status.',
+            ],
+            sql: 'SELECT customer_id, status, COUNT(*) AS orders\nFROM orders\nGROUP BY customer_id, status;',
+            activeSqlLines: [3],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS)],
+              queryResult: {
+                columns: ['customer_id', 'status', 'orders'],
+                rows: [
+                  { id: 1, cells: [1, 'paid', 2] },
+                  { id: 2, cells: [2, 'paid', 1] },
+                  { id: 3, cells: [3, 'pending', 1] },
+                  { id: 4, cells: [null, 'guest', 1] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-03-5',
+            slug: 'order-grouped-results',
+            title: 'Sort the grouped summary',
+            badge: 'RESULT',
+            paragraphs: [
+              'ORDER BY runs after GROUP BY, so you can sort directly by your aggregate alias (ORDER BY items DESC).',
+            ],
+            sql: 'SELECT gear_group, COUNT(*) AS items\nFROM gear_catalog\nGROUP BY gear_group\nORDER BY items DESC, gear_group;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT', 'ORDER BY'],
+            visual: {
+              tables: [gearTable(GEAR_ROWS)],
+              queryResult: {
+                columns: ['gear_group', 'items'],
+                rows: [
+                  { id: 1, cells: ['Camp Gear', 3] },
+                  { id: 2, cells: ['Accessories', 1] },
+                  { id: 3, cells: ['Cookware', 1] },
+                  { id: 4, cells: ['Night Gear', 1] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-03-04',
+        slug: 'join-fanout',
+        chapterId: 'ch-03',
+        title: 'Join Fanout & Double Counting',
+        subtitle: 'What each customer ordered',
+        steps: [
+          {
+            id: 's-03-04-1',
+            slug: 'what-each-customer-ordered',
+            title: 'What each customer ordered',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Order #101 has total_amount = 160, and 2 line items in order_items (Dry Bag $120 + Lantern $40).',
+            ],
+            sql: 'SELECT order_id, total_amount FROM orders WHERE order_id = 101;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'WHERE', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101]))],
+              queryResult: { columns: ['order_id', 'total_amount'], rows: [{ id: 101, cells: [101, 160] }] },
+            },
+          },
+          {
+            id: 's-03-04-2',
+            slug: 'fanout-repeats-order-total',
+            title: 'Joining to items repeats order total!',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Joining orders to order_items fans Order #101 out into 2 rows, duplicating o.total_amount = 160 on BOTH rows. SUM(o.total_amount) becomes $320 instead of $160!',
+            ],
+            sql: '-- BUG: double-counts o.total_amount!\nSELECT o.order_id, SUM(o.total_amount) AS wrong_sum\nFROM orders o\nJOIN order_items i ON i.order_id = o.order_id\nGROUP BY o.order_id;',
+            activeSqlLines: [2, 4],
+            runsAs: ['FROM', 'JOIN', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101]))],
+              callouts: [{ text: 'Fanout doubled $160 → $320!', tone: 'danger', target: 'result' }],
+              queryResult: {
+                columns: ['order_id', 'wrong_sum'],
+                rows: [{ id: 101, cells: [101, 320] }],
+              },
+            },
+          },
+          {
+            id: 's-03-04-3',
+            slug: 'aggregate-before-joining',
+            title: 'Fix 1: Aggregate before joining',
+            badge: 'QUERY',
+            paragraphs: [
+              'Pre-aggregate order_items per order_id inside a CTE or subquery first so there is 1 row per order before joining to customers.',
+            ],
+            sql: 'WITH item_counts AS (\n  SELECT order_id, SUM(qty) AS total_items\n  FROM order_items GROUP BY order_id\n)\nSELECT o.order_id, o.total_amount, ic.total_items\nFROM orders o\nJOIN item_counts ic ON ic.order_id = o.order_id;',
+            activeSqlLines: [1, 2, 3],
+            runsAs: ['WITH', 'FROM', 'JOIN', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104]))],
+              queryResult: {
+                columns: ['order_id', 'total_amount', 'total_items'],
+                rows: [
+                  { id: 101, cells: [101, 160, 2] },
+                  { id: 102, cells: [102, 75, 1] },
+                  { id: 103, cells: [103, 120, 1] },
+                  { id: 104, cells: [104, 90, 1] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-04-4',
+            slug: 'sum-at-leaf-grain',
+            title: 'Fix 2: Sum at the leaf grain',
+            badge: 'QUERY',
+            paragraphs: [
+              'Or compute revenue from the item rows themselves: SUM(i.qty * i.unit_price) never double-counts.',
+            ],
+            sql: 'SELECT o.order_id, SUM(i.qty * i.unit_price) AS exact_total\nFROM orders o\nJOIN order_items i ON i.order_id = o.order_id\nGROUP BY o.order_id;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'JOIN', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101]))],
+              queryResult: {
+                columns: ['order_id', 'exact_total'],
+                rows: [
+                  { id: 101, cells: [101, 160] },
+                  { id: 102, cells: [102, 75] },
+                  { id: 103, cells: [103, 120] },
+                  { id: 104, cells: [104, 90] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-03-05',
+        slug: 'where-vs-having',
+        chapterId: 'ch-03',
+        title: 'WHERE vs HAVING',
+        subtitle: 'Revenue per customer',
+        steps: [
+          {
+            id: 's-03-05-1',
+            slug: 'revenue-per-customer',
+            title: 'Revenue per customer',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Suppose we group orders by customer_id to compute each customer’s total spend, and only want big spenders ($150+).',
+            ],
+            sql: 'SELECT customer_id, SUM(total_amount) AS spend\nFROM orders\nGROUP BY customer_id;',
+            activeSqlLines: [1, 3],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS)],
+              queryResult: {
+                columns: ['customer_id', 'spend'],
+                rows: [
+                  { id: 1, cells: [1, 235] },
+                  { id: 2, cells: [2, 120] },
+                  { id: 3, cells: [3, 90] },
+                  { id: 4, cells: [null, 30] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-05-2',
+            slug: 'where-cannot-see-aggregates',
+            title: 'WHERE runs before groups exist',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'WHERE filters individual rows BEFORE GROUP BY runs, so WHERE SUM(total_amount) >= 150 is illegal SQL.',
+            ],
+            sql: '-- ERROR: aggregate functions are not allowed in WHERE\nSELECT customer_id, SUM(total_amount) AS spend\nFROM orders\nWHERE SUM(total_amount) >= 150\nGROUP BY customer_id;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'WHERE'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS)],
+              callouts: [{ text: 'WHERE cannot read SUM(...)', tone: 'danger', target: 'result' }],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-03-05-3',
+            slug: 'having-filters-groups',
+            title: 'HAVING filters groups after GROUP BY',
+            badge: 'AGGREGATE',
+            paragraphs: [
+              'HAVING runs AFTER GROUP BY. It tests each folded group bucket—keeping only customer #1 ($235 >= 150).',
+            ],
+            sql: 'SELECT customer_id, SUM(total_amount) AS spend\nFROM orders\nGROUP BY customer_id\nHAVING SUM(total_amount) >= 150;',
+            activeSqlLines: [4],
+            runsAs: ['FROM', 'GROUP BY', 'HAVING', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102]))],
+              queryResult: {
+                columns: ['customer_id', 'spend'],
+                rows: [{ id: 1, cells: [1, 235] }],
+              },
+            },
+          },
+          {
+            id: 's-03-05-4',
+            slug: 'combine-where-and-having',
+            title: 'Using WHERE and HAVING together',
+            badge: 'QUERY',
+            paragraphs: [
+              "Filter rows early with WHERE (status = 'paid'), group what survives, then filter groups with HAVING (COUNT(*) >= 2).",
+            ],
+            sql: "SELECT customer_id, COUNT(*) AS paid_orders, SUM(total_amount) AS spend\nFROM orders\nWHERE status = 'paid'\nGROUP BY customer_id\nHAVING COUNT(*) >= 2;",
+            activeSqlLines: [3, 5],
+            runsAs: ['FROM', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102]))],
+              queryResult: {
+                columns: ['customer_id', 'paid_orders', 'spend'],
+                rows: [{ id: 1, cells: [1, 2, 235] }],
+              },
+            },
+          },
+          {
+            id: 's-03-05-5',
+            slug: 'rule-of-thumb-where-vs-having',
+            title: 'Rule of thumb: rows vs groups',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Always put row-level filters in WHERE (cheaper because fewer rows enter GROUP BY) and reserve HAVING strictly for aggregate conditions.',
+            ],
+            sql: '-- Row filter -> WHERE\n-- Group filter -> HAVING',
+            runsAs: ['WHERE', 'GROUP BY', 'HAVING'],
+            visual: { tables: [], queryResult: null },
+          },
+        ],
+      },
+      {
+        id: 'l-03-06',
+        slug: 'count-star-vs-count-col',
+        chapterId: 'ch-03',
+        title: 'COUNT(*) vs COUNT(column)',
+        subtitle: 'COUNT(*) counts rows',
+        steps: [
+          {
+            id: 's-03-06-1',
+            slug: 'count-star-counts-rows',
+            title: 'COUNT(*) counts rows',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'COUNT(*) counts every row in the table or group—even if some columns inside that row are NULL. For orders, COUNT(*) returns 5.',
+            ],
+            sql: 'SELECT COUNT(*) AS total_orders\nFROM orders;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104, 106]))],
+              queryResult: { columns: ['total_orders'], rows: [{ id: 1, cells: [5] }] },
+            },
+          },
+          {
+            id: 's-03-06-2',
+            slug: 'count-col-skips-nulls',
+            title: 'COUNT(column) skips NULL values',
+            badge: 'AGGREGATE',
+            paragraphs: [
+              'COUNT(customer_id) inspects the customer_id cell in each row and skips order #106 because its customer_id is NULL. It returns 4.',
+            ],
+            sql: 'SELECT COUNT(*) AS total_orders,\n  COUNT(customer_id) AS with_customer\nFROM orders;',
+            activeSqlLines: [2],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104]), { highlightedCols: ['customer_id'] })],
+              queryResult: { columns: ['total_orders', 'with_customer'], rows: [{ id: 1, cells: [5, 4] }] },
+            },
+          },
+          {
+            id: 's-03-06-3',
+            slug: 'count-distinct-unique',
+            title: 'COUNT(DISTINCT col) counts unique buyers',
+            badge: 'QUERY',
+            paragraphs: [
+              'Maya placed 2 orders, Liam 1, and Sofia 1. COUNT(DISTINCT customer_id) returns 3 unique registered customers.',
+            ],
+            sql: 'SELECT COUNT(DISTINCT customer_id) AS unique_buyers\nFROM orders;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [ordersTable(ORDER_ROWS, { highlightedCols: ['customer_id'] })],
+              queryResult: { columns: ['unique_buyers'], rows: [{ id: 1, cells: [3] }] },
+            },
+          },
+          {
+            id: 's-03-06-4',
+            slug: 'left-join-count-pitfall',
+            title: 'LEFT JOIN + COUNT(*) trap',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'When counting orders per customer after a LEFT JOIN, COUNT(*) counts Noah’s NULL-padded row as 1! Use COUNT(o.order_id) so Noah correctly gets 0.',
+            ],
+            sql: 'SELECT c.full_name, COUNT(o.order_id) AS order_count\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nGROUP BY c.customer_id, c.full_name;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'JOIN', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [customersTable(CUSTOMER_ROWS), ordersTable(ORDER_ROWS)],
+              queryResult: {
+                columns: ['full_name', 'order_count'],
+                rows: [
+                  { id: 1, cells: ['Maya Lin', 2] },
+                  { id: 2, cells: ['Liam Patel', 1] },
+                  { id: 3, cells: ['Sofia Gomez', 1] },
+                  { id: 4, cells: ['Noah Kim', 0], state: 'picked' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-03-07',
+        slug: 'pivoting',
+        chapterId: 'ch-03',
+        title: 'Pivoting',
+        subtitle: 'One row per product per month',
+        steps: [
+          {
+            id: 's-03-07-1',
+            slug: 'tall-vs-wide-table',
+            title: 'One row per group per month',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'Reports often store one row per (month, gear_group), which is tall and narrow. Dashboards prefer months side-by-side as columns.',
+            ],
+            sql: 'SELECT month, gear_group, revenue FROM monthly_sales;',
+            activeSqlLines: [1],
+            runsAs: ['FROM', 'SELECT'],
+            visual: {
+              tables: [
+                {
+                  name: 'monthly_sales',
+                  columns: ['month', 'gear_group', 'revenue'],
+                  rows: [
+                    { id: 1, cells: ['2026-01', 'Camp Gear', 1200] },
+                    { id: 2, cells: ['2026-02', 'Camp Gear', 1550] },
+                    { id: 3, cells: ['2026-01', 'Night Gear', 640] },
+                    { id: 4, cells: ['2026-02', 'Night Gear', 720] },
+                  ],
+                },
+              ],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-03-07-2',
+            slug: 'conditional-aggregation',
+            title: 'Pivot with CASE inside SUM',
+            badge: 'QUERY',
+            paragraphs: [
+              "Putting CASE WHEN month = '2026-01' THEN revenue ELSE 0 END inside SUM turns each month into its own column.",
+            ],
+            sql: "SELECT gear_group,\n  SUM(CASE WHEN month = '2026-01' THEN revenue ELSE 0 END) AS jan,\n  SUM(CASE WHEN month = '2026-02' THEN revenue ELSE 0 END) AS feb\nFROM monthly_sales\nGROUP BY gear_group;",
+            activeSqlLines: [2, 3],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['gear_group', 'jan', 'feb'],
+                computedCols: ['jan', 'feb'],
+                rows: [
+                  { id: 1, cells: ['Camp Gear', 1200, 1550] },
+                  { id: 2, cells: ['Night Gear', 640, 720] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-07-3',
+            slug: 'postgres-filter-clause',
+            title: 'Cleaner syntax: FILTER (WHERE ...)',
+            badge: 'QUERY',
+            paragraphs: [
+              "PostgreSQL supports SUM(revenue) FILTER (WHERE month = '2026-01'), which reads much cleaner than nested CASE statements.",
+            ],
+            sql: "SELECT gear_group,\n  SUM(revenue) FILTER (WHERE month = '2026-01') AS jan,\n  SUM(revenue) FILTER (WHERE month = '2026-02') AS feb\nFROM monthly_sales\nGROUP BY gear_group;",
+            activeSqlLines: [2, 3],
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['gear_group', 'jan', 'feb'],
+                computedCols: ['jan', 'feb'],
+                rows: [
+                  { id: 1, cells: ['Camp Gear', 1200, 1550] },
+                  { id: 2, cells: ['Night Gear', 640, 720] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-07-4',
+            slug: 'dashboard-summary-grid',
+            title: 'Ready for a spreadsheet or chart',
+            badge: 'RESULT',
+            paragraphs: [
+              'The app receives a clean wide summary table with one row per product category and zero client-side reshaping required.',
+            ],
+            sql: "SELECT gear_group, SUM(revenue) FILTER (WHERE month = '2026-01') AS jan, SUM(revenue) FILTER (WHERE month = '2026-02') AS feb FROM monthly_sales GROUP BY gear_group;",
+            runsAs: ['FROM', 'GROUP BY', 'SELECT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['gear_group', 'jan', 'feb'],
+                rows: [
+                  { id: 1, cells: ['Camp Gear', 1200, 1550] },
+                  { id: 2, cells: ['Night Gear', 640, 720] },
+                ],
+              },
+              app: {
+                url: 'trail.example/reports/monthly',
+                title: 'Monthly Revenue',
+                subtitle: 'Jan vs Feb 2026',
+                mode: 'cards',
+                cards: [
+                  { title: 'Camp Gear', meta: 'Jan $1,200 · Feb $1,550', price: '$2,750' },
+                  { title: 'Night Gear', meta: 'Jan $640 · Feb $720', price: '$1,360' },
+                ],
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'l-03-08',
+        slug: 'logical-query-order',
+        chapterId: 'ch-03',
+        title: 'Logical Query Processing Order',
+        subtitle: 'Written top to bottom, run in another order',
+        steps: [
+          {
+            id: 's-03-08-1',
+            slug: 'written-top-to-bottom',
+            title: 'Written top to bottom, run in another order',
+            badge: 'CONCEPT',
+            paragraphs: [
+              'You write SELECT first and FROM second—but SQL executes FROM first! Understanding logical execution order explains why WHERE cannot use SELECT aliases.',
+            ],
+            sql: "SELECT c.tier, COUNT(*) AS paid_count\nFROM customers c\nJOIN orders o ON o.customer_id = c.customer_id\nWHERE o.status = 'paid'\nGROUP BY c.tier\nHAVING COUNT(*) >= 1\nORDER BY paid_count DESC\nLIMIT 2;",
+            activeSqlLines: [1, 2, 3, 4, 5, 6, 7, 8],
+            runsAs: ['FROM', 'JOIN', 'WHERE', 'GROUP BY', 'HAVING', 'SELECT', 'ORDER BY', 'LIMIT'],
+            visual: { tables: [customersTable(CUSTOMER_ROWS), ordersTable(ORDER_ROWS)], queryResult: null },
+          },
+          {
+            id: 's-03-08-2',
+            slug: 'step-from-and-join',
+            title: '1. FROM & JOIN gather rows',
+            badge: 'JOIN',
+            paragraphs: ['First, FROM customers and JOIN orders build the working set of matched customer–order pairs.'],
+            sql: "FROM customers c\nJOIN orders o ON o.customer_id = c.customer_id",
+            activeSqlLines: [1, 2],
+            runsAs: ['FROM', 'JOIN'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2, 3])), ordersTable(markRows(ORDER_ROWS, [101, 102, 103, 104]))],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-03-08-3',
+            slug: 'step-where-filters-rows',
+            title: '2. WHERE filters individual rows',
+            badge: 'QUERY',
+            paragraphs: ["Next, WHERE o.status = 'paid' removes pending order #104 before any grouping happens."],
+            sql: "WHERE o.status = 'paid'",
+            activeSqlLines: [1],
+            runsAs: ['WHERE'],
+            visual: {
+              tables: [ordersTable(markRows(ORDER_ROWS, [101, 102, 103]))],
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-03-08-4',
+            slug: 'step-group-by-folds',
+            title: '3. GROUP BY folds rows into buckets',
+            badge: 'AGGREGATE',
+            paragraphs: ['Rows are grouped by c.tier (Pro vs Standard).'],
+            sql: 'GROUP BY c.tier',
+            activeSqlLines: [1],
+            runsAs: ['GROUP BY'],
+            visual: {
+              tables: [customersTable(markRows(CUSTOMER_ROWS, [1, 2]))],
+              groupDiagram: {
+                title: 'GROUP BY c.tier',
+                mode: 'groupby',
+                buckets: [
+                  { groupLabel: 'Pro', rows: ['Order #101', 'Order #102'], summary: 'COUNT = 2' },
+                  { groupLabel: 'Standard', rows: ['Order #103'], summary: 'COUNT = 1' },
+                ],
+              },
+              queryResult: null,
+            },
+          },
+          {
+            id: 's-03-08-5',
+            slug: 'step-having-filters-groups',
+            title: '4. HAVING filters the groups',
+            badge: 'AGGREGATE',
+            paragraphs: ['HAVING COUNT(*) >= 1 keeps both groups (if it were >= 2, Standard would drop out).'],
+            sql: 'HAVING COUNT(*) >= 1',
+            activeSqlLines: [1],
+            runsAs: ['HAVING'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['tier', 'paid_count'],
+                rows: [
+                  { id: 1, cells: ['Pro', 2] },
+                  { id: 2, cells: ['Standard', 1] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-08-6',
+            slug: 'step-select-projects-aliases',
+            title: '5. SELECT computes columns & aliases',
+            badge: 'RESULT',
+            paragraphs: ['Now SELECT runs and gives COUNT(*) the alias paid_count—which is why ORDER BY CAN see paid_count, while WHERE could not!'],
+            sql: 'SELECT c.tier, COUNT(*) AS paid_count',
+            activeSqlLines: [1],
+            runsAs: ['SELECT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['tier', 'paid_count'],
+                computedCols: ['paid_count'],
+                rows: [
+                  { id: 1, cells: ['Pro', 2] },
+                  { id: 2, cells: ['Standard', 1] },
+                ],
+              },
+            },
+          },
+          {
+            id: 's-03-08-7',
+            slug: 'step-order-and-limit',
+            title: '6. ORDER BY & LIMIT finish the output',
+            badge: 'RESULT',
+            paragraphs: ['Finally, ORDER BY sorts the projected rows and LIMIT slices the final result sent to the app.'],
+            sql: 'ORDER BY paid_count DESC\nLIMIT 2;',
+            activeSqlLines: [1, 2],
+            runsAs: ['ORDER BY', 'LIMIT'],
+            visual: {
+              tables: [],
+              queryResult: {
+                columns: ['tier', 'paid_count'],
+                rows: [
+                  { id: 1, cells: ['Pro', 2] },
+                  { id: 2, cells: ['Standard', 1] },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+];

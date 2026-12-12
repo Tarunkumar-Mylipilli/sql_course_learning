@@ -9,11 +9,12 @@ import {
   Library,
   Settings,
   Sparkles,
+  Layers,
 } from 'lucide-react';
 
 interface SidebarProps {
-  activeView: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice';
-  setActiveView: (view: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice') => void;
+  activeView: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual';
+  setActiveView: (view: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual') => void;
   onOpenAITutor: () => void;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
@@ -36,6 +37,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'course',
       label: 'Learning Path',
       icon: <BookOpen className="w-4 h-4" />,
+    },
+    {
+      id: 'visual',
+      label: 'Visual SQL Studio (57)',
+      icon: <Layers className="w-4 h-4" />,
     },
     {
       id: 'roadmap',

@@ -6,8 +6,8 @@ import { AuthUser } from '../lib/auth';
 
 interface AppShellProps {
   children: React.ReactNode;
-  activeView: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice';
-  setActiveView: (view: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice') => void;
+  activeView: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual';
+  setActiveView: (view: 'dashboard' | 'course' | 'roadmap' | 'notes' | 'interview50' | 'practice' | 'visual') => void;
   onOpenAITutor: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
@@ -65,7 +65,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-20 lg:pb-8 outline-none"
+          className={
+            activeView === 'visual'
+              ? 'flex-1 overflow-y-auto w-full outline-none'
+              : 'flex-1 overflow-y-auto w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-20 lg:pb-8 outline-none'
+          }
         >
           {children}
         </main>
